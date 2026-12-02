@@ -238,6 +238,7 @@ export default function ProfilePage() {
         pincode: pincode || undefined,
         city: city || undefined,
         state: state || undefined,
+        dateOfBirth: dateOfBirth || undefined,
       });
       setUser(updated);
       setAvatarData(undefined);
@@ -246,7 +247,7 @@ export default function ProfilePage() {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'email_taken')
         setError('email', { message: 'auth.errors.email_taken' });
-      else toast(t('toast.error'), 'error');
+      else toast(e instanceof ApiError ? e.message : t('toast.error'), 'error');
     }
   };
 
@@ -265,7 +266,7 @@ export default function ProfilePage() {
       });
       setUser(updated);
       toast(t('account.profileSaved'), 'success');
-    } catch { toast(t('toast.error'), 'error'); }
+    } catch (e) { toast(e instanceof ApiError ? e.message : t('toast.error'), 'error'); }
     finally { setOtherSaving(false); }
   };
 
@@ -330,6 +331,7 @@ export default function ProfilePage() {
               <ExtField label={t('profile.pincode', { defaultValue: 'Pincode' })} value={pincode} onChange={setPincode} />
               <ExtField label={t('profile.city', { defaultValue: 'City' })} value={city} onChange={setCity} />
               <ExtField label={t('profile.state', { defaultValue: 'State' })} value={state} onChange={setState} />
+              <ExtField label={t('profile.dateOfBirth', { defaultValue: 'Date of Birth' })} value={dateOfBirth} onChange={setDateOfBirth} type="date" />
             </div>
           </div>
           <Button type="submit" loading={isSubmitting} disabled={!isDirty && !hasUnsavedAvatar}>
@@ -343,7 +345,6 @@ export default function ProfilePage() {
         <form onSubmit={onSubmitOther} className="space-y-6">
           <div className="rounded-xl border border-sand-200 bg-white p-5 sm:p-6">
             <div className="grid gap-4 sm:grid-cols-2">
-              <ExtField label={t('profile.dateOfBirth', { defaultValue: 'Date of Birth' })} value={dateOfBirth} onChange={setDateOfBirth} type="date" />
               <ExtField label={t('profile.maritalStatus', { defaultValue: 'Marital Status' })} value={maritalStatus} onChange={setMaritalStatus}
                 options={MARITAL_OPTIONS} />
               <ExtField label={t('profile.numberOfKids', { defaultValue: 'Number of Kids' })} value={numberOfKids} onChange={setNumberOfKids}

@@ -1,18 +1,15 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Globe } from 'lucide-react';
+import { ChevronDown, Globe, MapPin, Languages, DollarSign } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Dialog';
-import { CURRENCIES, CURRENCY_CODES } from '@/data/currencies';
+import { CURRENCIES } from '@/data/currencies';
 import { useLanguage } from '@/hooks/useLocale';
 import { useCountries } from '@/hooks/useCountries';
-import { useSiteSettings } from '@/store/siteSettings';
-import { LANGUAGES } from '@/i18n';
 import { usePreferences } from '@/store/preferences';
+import { useSiteSettings } from '@/store/siteSettings';
 import type { CurrencyCode, LanguageCode } from '@/types';
 import { cn } from '@/utils/cn';
-
-const EURO_COUNTRIES = new Set(['DE', 'FR', 'IT', 'ES', 'NL', 'IE', 'PT', 'BE', 'AT', 'FI', 'GR']);
 
 function getCurrencySymbol(code: string): string {
   try {
@@ -24,65 +21,91 @@ function getCurrencySymbol(code: string): string {
   }
 }
 
-/** Currency a shopper from this region most likely wants (they can still change it). */
-export function currencyForRegion(code: string): CurrencyCode {
-  if (code === 'IN') return 'INR';
-  if (code === 'GB') return 'GBP';
-  if (EURO_COUNTRIES.has(code)) return 'EUR';
-  return 'USD';
+/** Currency a shopper from this region most likely wants (backend-driven). */
+export function currencyForRegion(regionCode: string, regions: Array<{ code: string; currency: string }>): CurrencyCode {
+  return (regions.find((r) => r.code === regionCode)?.currency ?? 'INR') as CurrencyCode;
 }
 
-/** Language a shopper from this region most likely reads (they can still change it). */
-export function languageForRegion(code: string): LanguageCode {
-  const map: Record<string, LanguageCode> = { GB: 'en-GB', IE: 'en-GB', IN: 'en-IN', DE: 'de', FR: 'fr', IT: 'it', ES: 'es' };
-  return map[code] ?? 'en-US';
+/** Language a shopper from this region most likely reads (backend-driven). */
+export function languageForRegion(regionCode: string, regions: Array<{ code: string; languageCode: string }>): LanguageCode {
+  return (regions.find((r) => r.code === regionCode)?.languageCode ?? 'en-IN') as LanguageCode;
 }
 
+type TabId = 'region' | 'language' | 'currency';
 
-
-function SelectRow({ id, label, value, onChange, children }: { id: string; label: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
-  return (
-    <div>
-      <label htmlFor={id} className="mb-2 block font-semibold text-ink">
-        {label}
-      </label>
-      <div className="relative">
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="input h-14 appearance-none rounded-lg pr-10 text-base">
-          {children}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink" aria-hidden />
-      </div>
-    </div>
-  );
-}
-
-/** Etsy-style "Update your settings": region, language and currency in one dialog, applied on Save. */
+/** Etsy-style "Update your settings": region, language and currency in 3 tabs, applied on Save. */
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const currentLang = useLanguage();
   const { currency, deliveryCountry, setCurrency, setDeliveryCountry } = usePreferences();
-  const { list: countryList } = useCountries();
-  const shipping = useSiteSettings((s) => s.shipping);
-  const regions = useMemo(() => {
-    const shipped = countryList.filter((c) => c.zone !== null);
-    return shipped.length > 0 ? shipped : countryList;
-  }, [countryList, shipping]);
-  const [region, setRegion] = useState(deliveryCountry);
-  const [cur, setCur] = useState<CurrencyCode>(currency);
-  const [lang, setLang] = useState<LanguageCode>(currentLang);
-  const [touchedCurrency, setTouchedCurrency] = useState(false);
-  const [touchedLang, setTouchedLang] = useState(false);
+  const backendCurrencies = useSiteSettings((s) => s.currencies);
+  const backendLanguages = useSiteSettings((s) => s.languages);
+  const backendRegions = useSiteSettings((s) => s.regions);
+
+  const [activeTab, setActiveTab] = useState<TabId>('region');
+
+  // Filter regions to those whose currency is enabled in admin
+  const enabledCurrencyCodes = useMemo(
+    () => new Set(backendCurrencies.length > 0 ? backendCurrencies.map((c) => c.code) : ['INR']),
+    [backendCurrencies],
+  );
+  const regions = useMemo(
+    () => backendRegions.filter((r) => enabledCurrencyCodes.has(r.currency)),
+    [backendRegions, enabledCurrencyCodes],
+  );
+  const activeCurrencies = useMemo(
+    () => backendCurrencies.length > 0 ? backendCurrencies : [{ code: 'INR' as CurrencyCode, name: 'Indian Rupee', rate: 1, fractionDigits: 2, roundingIncrement: 1 }],
+    [backendCurrencies],
+  );
+  // Languages filtered to those that have a matching enabled region
+  const enabledLangCodes = useMemo(() => new Set(regions.map((r) => r.languageCode)), [regions]);
+  const availableLangs = useMemo(
+    () => backendLanguages.filter((l) => enabledLangCodes.has(l.code)),
+    [backendLanguages, enabledLangCodes],
+  );
+
+  const initEntry = regions.find((r) => r.code === deliveryCountry)
+    ?? regions.find((r) => r.currency === currency)
+    ?? regions.find((r) => r.languageCode === currentLang)
+    ?? regions[0];
+
+  const [region, setRegion] = useState(initEntry?.code ?? deliveryCountry);
+  const [cur, setCur] = useState<CurrencyCode>((initEntry?.currency ?? currency) as CurrencyCode);
+  const [lang, setLang] = useState<LanguageCode>((initEntry?.languageCode ?? currentLang) as LanguageCode);
+
+  const onRegionChange = (v: string) => {
+    const entry = regions.find((r) => r.code === v);
+    if (!entry) return;
+    setRegion(entry.code);
+    setCur(entry.currency as CurrencyCode);
+    setLang(entry.languageCode as LanguageCode);
+  };
+  const onLangChange = (v: string) => {
+    setLang(v as LanguageCode);
+    const entry = regions.find((r) => r.languageCode === v);
+    if (entry) { setRegion(entry.code); setCur(entry.currency as CurrencyCode); }
+  };
+  const onCurrencyChange = (v: string) => {
+    setCur(v as CurrencyCode);
+    const entry = regions.find((r) => r.currency === v);
+    if (entry) { setRegion(entry.code); setLang(entry.languageCode as LanguageCode); }
+  };
 
   const save = () => {
     setDeliveryCountry(region);
     setCurrency(cur);
     if (lang !== currentLang) {
-      // Like Etsy, a language switch reloads the page so all store content is fetched in that language.
       void i18n.changeLanguage(lang).then(() => window.location.reload());
       return;
     }
     onClose();
   };
+
+  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode }> = [
+    { id: 'region', label: t('prefs.region', { defaultValue: 'Region' }), icon: <MapPin className="h-4 w-4" aria-hidden /> },
+    { id: 'language', label: t('prefs.language', { defaultValue: 'Language' }), icon: <Languages className="h-4 w-4" aria-hidden /> },
+    { id: 'currency', label: t('prefs.currency', { defaultValue: 'Currency' }), icon: <DollarSign className="h-4 w-4" aria-hidden /> },
+  ];
 
   return (
     <Modal
@@ -101,57 +124,116 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
       }
     >
       <p className="text-ink-soft">{t('prefs.intro')}</p>
-      <div className="mt-6 space-y-6">
-        <SelectRow
-          id="pref-region"
-          label={t('prefs.region')}
-          value={region}
-          onChange={(v) => {
-            setRegion(v);
-            // Follow the region's currency until the shopper picks one themselves.
-            if (!touchedCurrency) setCur(currencyForRegion(v));
-            if (!touchedLang) setLang(languageForRegion(v));
-          }}
-        >
-          {regions.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.label || c.name}
-            </option>
-          ))}
-        </SelectRow>
-        <SelectRow
-          id="pref-language"
-          label={t('prefs.language')}
-          value={lang}
-          onChange={(v) => {
-            setLang(v as LanguageCode);
-            setTouchedLang(true);
-          }}
-        >
-          {LANGUAGES.map((l) => (
-            <option key={l.code} value={l.code} lang={l.code}>
-              {l.label}
-            </option>
-          ))}
-        </SelectRow>
-        <div>
-          <SelectRow
-            id="pref-currency"
-            label={t('prefs.currency')}
-            value={cur}
-            onChange={(v) => {
-              setCur(v as CurrencyCode);
-              setTouchedCurrency(true);
-            }}
+
+      {/* 3 Tabs */}
+      <div className="mt-6 flex border-b border-sand-200">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              'flex flex-1 items-center justify-center gap-1.5 border-b-2 pb-3 pt-2 text-sm font-medium transition-colors',
+              activeTab === tab.id
+                ? 'border-ink text-ink'
+                : 'border-transparent text-ink-muted hover:text-ink',
+            )}
           >
-            {CURRENCY_CODES.map((code) => (
-              <option key={code} value={code}>
-                {getCurrencySymbol(code)} {CURRENCIES[code]?.name.en ?? code} ({code})
-              </option>
+            {tab.icon}
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-6">
+        {activeTab === 'region' && (
+          <div className="space-y-3">
+            {regions.length === 0 ? (
+              <p className="text-sm text-ink-muted">No regions available.</p>
+            ) : (
+              regions.map((r) => (
+                <label
+                  key={r.code}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors',
+                    region === r.code ? 'border-ink bg-ink/5' : 'border-sand-200 hover:bg-sand-50',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="pref-region"
+                    value={r.code}
+                    checked={region === r.code}
+                    onChange={() => onRegionChange(r.code)}
+                    className="accent-ink"
+                  />
+                  <div>
+                    <p className="font-medium text-ink">{r.name}</p>
+                    <p className="text-xs text-ink-muted">{r.currency} · {r.languageCode}</p>
+                  </div>
+                </label>
+              ))
+            )}
+          </div>
+        )}
+
+        {activeTab === 'language' && (
+          <div className="space-y-3">
+            {availableLangs.length === 0 ? (
+              <p className="text-sm text-ink-muted">No languages available.</p>
+            ) : (
+              availableLangs.map((l) => (
+                <label
+                  key={l.code}
+                  className={cn(
+                    'flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors',
+                    lang === l.code ? 'border-ink bg-ink/5' : 'border-sand-200 hover:bg-sand-50',
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="pref-language"
+                    value={l.code}
+                    checked={lang === l.code}
+                    onChange={() => onLangChange(l.code)}
+                    className="accent-ink"
+                  />
+                  <p className="font-medium text-ink">{l.name}</p>
+                </label>
+              ))
+            )}
+          </div>
+        )}
+
+        {activeTab === 'currency' && (
+          <div className="space-y-3">
+            {activeCurrencies.map((c) => (
+              <label
+                key={c.code}
+                className={cn(
+                  'flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition-colors',
+                  cur === c.code ? 'border-ink bg-ink/5' : 'border-sand-200 hover:bg-sand-50',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="pref-currency"
+                  value={c.code}
+                  checked={cur === c.code}
+                  onChange={() => onCurrencyChange(c.code)}
+                  className="accent-ink"
+                />
+                <div>
+                  <p className="font-medium text-ink">
+                    {getCurrencySymbol(c.code)} {c.name || CURRENCIES[c.code as CurrencyCode]?.name.en || c.code}
+                  </p>
+                  <p className="text-xs text-ink-muted">{c.code}</p>
+                </div>
+              </label>
             ))}
-          </SelectRow>
-          <p className="mt-1.5 text-xs text-ink-muted">{t('prefs.ratesNote')}</p>
-        </div>
+            <p className="mt-1.5 text-xs text-ink-muted">{t('prefs.ratesNote')}</p>
+          </div>
+        )}
       </div>
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeftRight, RotateCcw, RotateCw, Star } from 'lucide-react';
@@ -13,14 +13,54 @@ import { CancelItemPanel } from './actions/CancelItemPanel';
 import { ReturnItemPanel } from './actions/ReturnItemPanel';
 import { ExchangeItemPanel } from './actions/ExchangeItemPanel';
 
-type LineAction = 'cancel' | 'return' | 'exchange';
+type LineAction = 'cancel' | 'return' | 'returnReplacement' | 'exchange' | 'exchangeReplacement';
 
-function LineActionPanel({ line, action, order, onClose }: {
-  line: OrderLine; action: LineAction; order: Order; onClose: () => void;
+function LineActionPanel({ line, action, order, onClose, onExchangeSubmitted }: {
+  line: OrderLine;
+  action: LineAction;
+  order: Order;
+  onClose: () => void;
+  onExchangeSubmitted?: (qty: number, reference: string) => void;
 }) {
   if (action === 'cancel') return <CancelItemPanel line={line} order={order} onClose={onClose} />;
   if (action === 'return') return <ReturnItemPanel line={line} order={order} onClose={onClose} />;
-  return <ExchangeItemPanel line={line} order={order} onClose={onClose} />;
+  if (action === 'returnReplacement') {
+    return (
+      <ReturnItemPanel
+        line={{ ...line, quantity: line.exchangedQty ?? 1, returnedQty: 0, exchangedQty: 0 }}
+        order={order}
+        onClose={onClose}
+        exchangeRef={line.exchangeRef}
+        replacementUnitPrice={line.exchangeReplacementUnitPrice ?? undefined}
+      />
+    );
+  }
+  if (action === 'exchangeReplacement') {
+    return (
+      <ExchangeItemPanel
+        line={{
+          ...line,
+          variantId: line.exchangeReplacementVariantId ?? line.variantId,
+          unitPrice: line.exchangeReplacementUnitPrice ?? line.unitPrice,
+          lineTotal: (line.exchangeReplacementUnitPrice ?? line.unitPrice) * (line.exchangedQty ?? 1),
+          quantity: line.exchangedQty ?? 1,
+          returnedQty: 0,
+          exchangedQty: 0,
+        }}
+        order={order}
+        onClose={onClose}
+        sourceExchangeRef={line.exchangeRef}
+      />
+    );
+  }
+  return (
+    <ExchangeItemPanel
+      line={line}
+      order={order}
+      onClose={onClose}
+      onSubmitted={onExchangeSubmitted}
+    />
+  );
 }
 
 /** Items in an order, priced in the order's own currency snapshot. */
@@ -29,23 +69,29 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
   const lang = useLanguage();
   const { t } = useTranslation();
   const [activeAction, setActiveAction] = useState<{ variantId: string; action: LineAction } | null>(null);
+  const [submittedExchanges, setSubmittedExchanges] = useState<Record<string, { qty: number; reference: string }>>({});
 
   const canCancel = order.status === 'placed' || order.status === 'processing';
   const canReturn = order.status === 'delivered';
   const canReview = order.status === 'delivered' || order.status === 'cancelled';
 
   return (
-    <ul className="divide-y divide-sand-200">
+    <ul className="space-y-3">
       {order.lines.map((l) => {
         const active = activeAction?.variantId === l.variantId ? activeAction.action : null;
         const cancelledQty: number = l.cancelledQty ?? 0;
         const returnedQty: number = l.returnedQty ?? 0;
-        const exchangedQty: number = l.exchangedQty ?? 0;
+        const submittedExchange = submittedExchanges[l.id];
+        const exchangedQty: number = Math.max(l.exchangedQty ?? 0, submittedExchange?.qty ?? 0);
+        const exchangeRef = submittedExchange?.reference ?? l.exchangeRef;
+        const actionableQty = Math.max(0, l.quantity - cancelledQty - returnedQty - exchangedQty);
         const fullyCancelled = cancelledQty >= l.quantity;
         const returnsAllowed: boolean = l.returnsAllowed !== false;
         const exchangeAllowed: boolean = l.exchangeAllowed !== false;
+        const replacementDelivered = exchangeRef && ['delivered', 'closed'].includes(l.exchangeStatus ?? '') && l.exchangeReplacementUnitPrice != null;
         return (
-          <li key={l.variantId} className="py-4 first:pt-0 last:pb-0">
+          <Fragment key={l.id}>
+          <li className={cn('card -mx-4 rounded-none border-x-0 p-4 md:mx-0 md:rounded-2xl md:border-x', fullyCancelled && 'opacity-75')}>
             <div className="flex items-start gap-3 sm:gap-4">
               <img src={l.image.src} alt={loc(l.image.alt)} className="h-16 w-16 shrink-0 rounded-lg border border-sand-200 object-cover sm:h-20 sm:w-20" loading="lazy" />
               <div className="min-w-0 flex-1 text-sm">
@@ -56,38 +102,70 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 <p className="text-xs text-ink-muted mt-0.5">
                   {t('order.qty', { count: l.quantity })} · {formatMoney(l.unitPrice, order.currency, lang)}
                 </p>
-                {cancelledQty > 0 && (
+                {fullyCancelled && (
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-700">
+                    {t('order.status.cancelled')}
+                  </span>
+                )}
+                {!fullyCancelled && cancelledQty > 0 && (
                   <p className="mt-1 text-xs font-medium text-red-700">
-                    {t('order.status.cancelled')}{!fullyCancelled ? ` · ${cancelledQty} / ${l.quantity}` : ''}
+                    {t('order.status.cancelled')} · {cancelledQty}/{l.quantity}
                   </p>
                 )}
                 {returnedQty > 0 && (
-                  <p className="mt-0.5 text-xs font-medium text-amber-700">
+                  <div className="mt-1.5 space-y-1">
                     {l.returnRef ? (
-                      <Link to={`/account/returns/${l.returnRef}`} className="underline underline-offset-2 hover:text-amber-900">
-                        {t('returns.returnRequested', { count: returnedQty, defaultValue: `${returnedQty} return requested` })}
+                      <Link
+                        to={`/account/returns/${l.returnRef}`}
+                        className={cn(
+                          'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide',
+                          l.returnStatus === 'refunded'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                            : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100',
+                        )}
+                      >
+                        <RotateCcw className="h-3 w-3" aria-hidden />
+                        {l.returnStatus === 'refunded'
+                          ? t('returns.refundCompleted', { count: returnedQty, defaultValue: `${returnedQty} Returned & Refunded` })
+                          : t('returns.returnRequested', { count: returnedQty, defaultValue: `${returnedQty} Return requested` })}
                       </Link>
                     ) : (
-                      t('returns.returnedQty', { count: returnedQty, defaultValue: `${returnedQty} returned` })
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+                        {t('returns.returnedQty', { count: returnedQty, defaultValue: `${returnedQty} returned` })}
+                      </span>
                     )}
-                  </p>
+                    {l.returnStatus === 'refunded' && l.returnRefundAmount != null && l.returnRefundAmount > 0 && (
+                      <p className="text-[10px] text-emerald-700 font-medium">
+                        {t('returns.refundAmount', {
+                          amount: formatMoney(l.returnRefundAmount, order.currency, lang),
+                          defaultValue: `Refund: ${formatMoney(l.returnRefundAmount, order.currency, lang)}`,
+                        })}
+                      </p>
+                    )}
+                  </div>
                 )}
                 {exchangedQty > 0 && (
-                  <p className="mt-0.5 text-xs font-medium text-indigo-700">
-                    {l.exchangeRef ? (
-                      <Link to={`/account/exchanges/${l.exchangeRef}`} className="underline underline-offset-2 hover:text-indigo-900">
-                        {t('exchange.exchangeRequested', { count: exchangedQty, defaultValue: `${exchangedQty} exchange requested` })}
+                  <div className="mt-1.5">
+                    {exchangeRef ? (
+                      <Link
+                        to={`/account/exchanges/${exchangeRef}`}
+                        className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700 hover:bg-indigo-100"
+                      >
+                        <ArrowLeftRight className="h-3 w-3" aria-hidden />
+                        {t('exchange.exchangeRequested', { count: exchangedQty, defaultValue: `${exchangedQty} Exchange requested` })}
                       </Link>
                     ) : (
-                      t('exchange.exchangedQty', { count: exchangedQty, defaultValue: `${exchangedQty} exchange requested` })
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                        {t('exchange.exchangedQty', { count: exchangedQty, defaultValue: `${exchangedQty} exchanged` })}
+                      </span>
                     )}
-                  </p>
+                  </div>
                 )}
               </div>
               <p className="shrink-0 text-sm font-semibold text-ink">{formatMoney(l.lineTotal, order.currency, lang)}</p>
             </div>
             {fullyCancelled && (
-              <div className="mt-2.5">
+              <div className="mt-3 border-t border-sand-200 pt-3">
                 <button
                   type="button"
                   onClick={() => {
@@ -101,7 +179,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 </button>
               </div>
             )}
-            {(((canCancel || canReturn) && !fullyCancelled) || (reviewLinks && canReview && l.productId)) && (
+            {(((canCancel || canReturn) && actionableQty > 0) || (reviewLinks && canReview && l.productId)) && (
               <div className="mt-4 border-t border-sand-200 pt-3">
                 <div className="flex flex-wrap items-center gap-2">
                 {canCancel && (
@@ -119,7 +197,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                     {t('order.cancelItem')}
                   </button>
                 )}
-                {canReturn && returnsAllowed && (
+                {canReturn && returnsAllowed && actionableQty > 0 && (
                   <button
                     type="button"
                     onClick={() => setActiveAction(active === 'return' ? null : { variantId: l.variantId, action: 'return' })}
@@ -134,7 +212,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                     {t('order.returnItem')}
                   </button>
                 )}
-                {canReturn && exchangeAllowed && (
+                {canReturn && exchangeAllowed && actionableQty > 0 && (
                   <button
                     type="button"
                     onClick={() => setActiveAction(active === 'exchange' ? null : { variantId: l.variantId, action: 'exchange' })}
@@ -149,7 +227,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                     {t('order.exchangeItem')}
                   </button>
                 )}
-                {canReturn && !returnsAllowed && (
+                {canReturn && !returnsAllowed && actionableQty > 0 && (
                   <span className="text-xs text-ink-muted">
                     {t('returns.notAllowed', { defaultValue: 'Returns not accepted for this item' })}
                   </span>
@@ -163,15 +241,55 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 </div>
               </div>
             )}
-            {active && (
+            {active && active !== 'returnReplacement' && active !== 'exchangeReplacement' && (
               <LineActionPanel
                 line={l}
                 action={active}
                 order={order}
                 onClose={() => setActiveAction(null)}
+                onExchangeSubmitted={(qty, reference) => {
+                  setSubmittedExchanges((current) => ({
+                    ...current,
+                    [l.id]: { qty: exchangedQty + qty, reference },
+                  }));
+                }}
               />
             )}
           </li>
+          {replacementDelivered && (
+            <li className="card -mx-4 rounded-none border-x-0 border-emerald-200 p-4 md:mx-0 md:rounded-2xl md:border-x">
+              <div className="flex items-start gap-3 sm:gap-4">
+                <img src={l.image.src} alt={loc(l.image.alt)} className="h-16 w-16 shrink-0 rounded-lg border border-sand-200 object-cover sm:h-20 sm:w-20" loading="lazy" />
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Replacement item</p>
+                  <Link to={`/account/exchanges/${exchangeRef}`} className="mt-0.5 block text-sm font-medium text-ink hover:underline leading-snug">{loc(l.name)}</Link>
+                  <p className="mt-1 text-xs text-ink-muted">Qty {exchangedQty}</p>
+                  <span className="mt-1.5 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Delivered</span>
+                </div>
+                <p className="shrink-0 text-sm font-semibold text-ink">{formatMoney(l.exchangeReplacementUnitPrice!, order.currency, lang)}</p>
+              </div>
+              {l.exchangePriceDifference != null && l.exchangePriceDifference < 0 && (
+                <div className="mt-3 flex items-center justify-between rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                  <span>Already refunded price difference</span>
+                  <span className="font-semibold">{formatMoney(Math.abs(l.exchangePriceDifference), order.currency, lang)}</span>
+                </div>
+              )}
+              <div className="mt-3 border-t border-sand-200 pt-3">
+                <button type="button" onClick={() => setActiveAction(active === 'returnReplacement' ? null : { variantId: l.variantId, action: 'returnReplacement' })}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sand-300 bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink">
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Return replacement
+                </button>
+                <button type="button" onClick={() => setActiveAction(active === 'exchangeReplacement' ? null : { variantId: l.variantId, action: 'exchangeReplacement' })}
+                  className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-sand-300 bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink">
+                  <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden /> Exchange again
+                </button>
+              </div>
+              {(active === 'returnReplacement' || active === 'exchangeReplacement') && (
+                <LineActionPanel line={l} action={active} order={order} onClose={() => setActiveAction(null)} />
+              )}
+            </li>
+          )}
+          </Fragment>
         );
       })}
     </ul>

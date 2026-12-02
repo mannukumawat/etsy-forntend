@@ -34,60 +34,7 @@ export default function ShippingPage() {
 
   return (
     <CustomerCareShell title={title} intro={showUntranslated ? undefined : intro}>
-      <section aria-labelledby="rates-title">
-        <h2 id="rates-title" className="text-2xl">
-          {t('pages.shipping.ratesTitle')}
-        </h2>
-        <div className="mt-4 overflow-x-auto rounded-xl border border-sand-200 bg-white">
-          <table className="w-full min-w-[480px] text-left text-sm">
-            <thead className="bg-ivory-200/70 text-ink">
-              <tr>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  {t('pages.shipping.zone')}
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  {t('pages.shipping.standard')}
-                </th>
-                <th scope="col" className="px-4 py-3 font-semibold">
-                  {t('pages.shipping.express')}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-sand-200">
-              {rows.map((row) => (
-                <tr key={row.key}>
-                  <th scope="row" className="px-4 py-3 font-medium">
-                    {row.name}
-                  </th>
-                  <td className="px-4 py-3">
-                    {row.standard ? (
-                      <>
-                        {money.formatBase(row.standard.price)}
-                        <span className="block text-xs text-ink-muted">{t('pages.shipping.days', { min: row.standard.minDays, max: row.standard.maxDays })}</span>
-                      </>
-                    ) : (
-                      <span className="text-ink-faint">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    {row.express ? (
-                      <>
-                        {money.formatBase(row.express.price)}
-                        <span className="block text-xs text-ink-muted">{t('pages.shipping.days', { min: row.express.minDays, max: row.express.maxDays })}</span>
-                      </>
-                    ) : (
-                      <span className="text-ink-faint">—</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <div className="mt-10">
-        <Sections sections={sections} />
-      </div>
+      <Sections sections={sections} />
     </CustomerCareShell>
   );
 }

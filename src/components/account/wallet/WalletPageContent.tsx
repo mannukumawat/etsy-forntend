@@ -10,7 +10,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/store/session';
 import { formatDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
-import { useLanguage } from '@/hooks/useLocale';
+import { useLanguage, useMoney } from '@/hooks/useLocale';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/Button';
 
@@ -35,7 +35,6 @@ interface TopupModalProps {
 
 function TopupModal({ onClose, onSuccess }: TopupModalProps) {
   const { t } = useTranslation();
-  const currency = usePreferences((s) => s.currency);
   const [amountMajor, setAmountMajor] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -61,7 +60,7 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
         });
       }
 
-      const { topupId, razorpayOrderId, razorpayKeyId, amountMinor: actualMinor, currency: actualCurrency } = await walletApi.createTopup(amountMinor, currency);
+      const { topupId, razorpayOrderId, razorpayKeyId, amountMinor: actualMinor, currency: actualCurrency } = await walletApi.createTopup(amountMinor, 'INR');
 
       const rzp = new window.Razorpay({
         key: razorpayKeyId,
@@ -100,7 +99,7 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
           {t('wallet.addMoney', { defaultValue: 'Add Money' })}
         </h2>
         <label className="block text-sm font-medium text-ink-soft mb-1">
-          {t('wallet.amountLabel', { defaultValue: 'Amount', currency })}
+          {t('wallet.amountLabel', { defaultValue: 'Amount (INR)', currency: 'INR' })}
         </label>
         <input
           type="number"
@@ -129,6 +128,8 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
 export default function WalletPage() {
   const { t } = useTranslation();
   const lang = useLanguage();
+  const currency = usePreferences((s) => s.currency);
+  const money = useMoney();
   const user = useAuth((s) => s.user)!;
   useDocumentTitle(t('account.wallet', { defaultValue: 'My Wallet' }));
 
@@ -205,7 +206,7 @@ export default function WalletPage() {
         </div>
         <div>
           <p className="text-sm text-ink-soft">{t('wallet.availableBalance', { defaultValue: 'Available Balance' })}</p>
-          <p className="text-3xl font-bold text-ink">{formatMoney(balanceMinor, 'USD', lang)}</p>
+          <p className="text-3xl font-bold text-ink">{money.formatBase(balanceMinor)}</p>
         </div>
       </div>
 
@@ -245,9 +246,9 @@ export default function WalletPage() {
                   </div>
                   <div className="text-right shrink-0">
                     <p className={cn('font-semibold', tx.amountMinor >= 0 ? 'text-emerald-700' : 'text-red-600')}>
-                      {tx.amountMinor >= 0 ? '+' : ''}{formatMoney(tx.amountMinor, 'USD', lang)}
+                      {tx.amountMinor >= 0 ? '+' : ''}{money.formatBase(tx.amountMinor)}
                     </p>
-                    <p className="text-xs text-ink-muted">{t('wallet.balance', { defaultValue: 'Bal:' })} {formatMoney(tx.balanceAfter, 'USD', lang)}</p>
+                    <p className="text-xs text-ink-muted">{t('wallet.balance', { defaultValue: 'Bal:' })} {money.formatBase(tx.balanceAfter)}</p>
                   </div>
                 </div>
               </li>

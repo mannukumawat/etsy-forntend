@@ -79,13 +79,17 @@ export default function OrdersPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-ink">{t(`order.status.${order.status}`)}</p>
+                          <p className="font-semibold text-ink">
+                            {['delivered', 'closed'].includes(line.exchangeStatus ?? '') ? 'Exchange delivered' : t(`order.status.${order.status}`)}
+                          </p>
                           <p className="mt-0.5 line-clamp-2 text-sm text-ink-soft">{loc(line.name)}</p>
                         </div>
                         <ChevronRight className="mt-1 h-5 w-5 shrink-0 text-ink-muted" aria-hidden />
                       </div>
                       <p className="mt-2 text-xs text-ink-muted">{loc(line.variantLabel ?? { en: '' }) || t('order.qty', { count: line.quantity })} · {t('order.qty', { count: line.quantity })}</p>
-                      <p className="mt-1 text-xs font-medium text-ink">{formatDate(order.createdAt, lang)} · {formatMoney(line.lineTotal, order.currency, lang)}</p>
+                      <p className="mt-1 text-xs font-medium text-ink">
+                        {formatDate(order.createdAt, lang)} · {formatMoney(line.exchangeReplacementUnitPrice ?? line.lineTotal, order.currency, lang)}
+                      </p>
                     </div>
                   </div>
                   {order.status === 'delivered' && line.returnsAllowed !== false && (
@@ -135,18 +139,26 @@ export default function OrdersPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-[13px] font-semibold text-ink">{o.number}</span>
-                        <OrderStatusBadge status={o.status} />
+                        {o.lines.some((line) => ['delivered', 'closed'].includes(line.exchangeStatus ?? '')) ? (
+                          <span className="inline-flex rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">Exchange delivered</span>
+                        ) : <OrderStatusBadge status={o.status} />}
                       </div>
                       <p className="mt-1 text-xs text-ink-muted">{formatDate(o.createdAt, lang)}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <span className="text-[13px] font-semibold text-ink">
                         <span className="mr-1 text-xs font-medium text-ink-muted">{o.currency}</span>
-                        {formatMoney(o.total, o.currency, lang)}
+                        {formatMoney(Math.max(0, o.total - o.refundedTotal), o.currency, lang)}
                       </span>
                       <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden />
                     </div>
                   </div>
+
+                  {o.refundedTotal > 0 && (
+                    <p className="mt-2 text-right text-xs font-medium text-emerald-700">
+                      Original {formatMoney(o.total, o.currency, lang)} · Refunded {formatMoney(o.refundedTotal, o.currency, lang)}
+                    </p>
+                  )}
 
                   <div className="mt-3 flex items-center gap-3 border-t border-sand-200 pt-3">
                     <ul className="flex shrink-0 gap-1.5" aria-hidden>

@@ -14,7 +14,6 @@ export const LANGUAGE_STORAGE_KEY = 'ys-lang';
 
 /** Shown in each language's own name, like Etsy's language list. */
 export const LANGUAGES: Array<{ code: LanguageCode; label: string }> = [
-  { code: 'hi', label: 'हिन्दी (Hindi)' },
   { code: 'en-IN', label: 'English (IN)' },
   { code: 'en-US', label: 'English (US)' },
   { code: 'en-GB', label: 'English (UK)' },
@@ -41,7 +40,6 @@ function storedLanguage(): LanguageCode {
       for (const raw of browserLangs) {
         if (!raw) continue;
         const l = raw.toLowerCase();
-        if (l.startsWith('hi')) return 'hi';
         if (l === 'en-in') return 'en-IN';
         if (l === 'en-gb') return 'en-GB';
         if (l.startsWith('de')) return 'de';
@@ -61,7 +59,7 @@ function storedLanguage(): LanguageCode {
     /* ignore detection errors */
   }
 
-  return 'en-US';
+  return 'en-IN';
 }
 
 /** Fetch admin overrides for a language and merge onto its bundled resource bundle. */
@@ -92,7 +90,8 @@ void i18n.use(initReactI18next).init({
   },
   lng: storedLanguage(),
   fallbackLng: 'en',
-  supportedLngs: ['en', 'en-US', 'en-GB', 'en-IN', 'hi', 'de', 'fr', 'it', 'es'],
+  // No supportedLngs restriction — new languages added via Localization settings are loaded
+  // at runtime via applyAdminOverrides(); bundled resources cover common ones as a base.
   interpolation: { escapeValue: false },
   returnNull: false,
 }).then(() => {

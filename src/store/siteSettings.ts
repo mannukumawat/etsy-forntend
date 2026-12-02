@@ -7,7 +7,7 @@ import { useUi } from "./ui";
 // Live store identity, currencies, and shipping — fetched once from `/api/settings` on app boot.
 // Every consumer reads from this store or from the module-level synced data in data/ files.
 
-type SiteSettingsState = Pick<PublicSettingsResponse, "store" | "currencies" | "shipping"> & { loaded: boolean };
+type SiteSettingsState = Pick<PublicSettingsResponse, "store" | "currencies" | "shipping" | "languages" | "regions"> & { loaded: boolean };
 
 const fallback: SiteSettingsState = {
   store: {
@@ -18,6 +18,8 @@ const fallback: SiteSettingsState = {
     social: { instagram: "", pinterest: "", facebook: "", youtube: "" },
   },
   currencies: [],
+  languages: [],
+  regions: [],
   shipping: { zones: [], unsupportedMessage: { en: "" } },
   loaded: false,
 };
@@ -32,7 +34,7 @@ export function initSiteSettings() {
   started = true;
   fetchPublicSettings()
     .then(async (data) => {
-      useSiteSettings.setState({ store: data.store, currencies: data.currencies, shipping: data.shipping, loaded: true });
+      useSiteSettings.setState({ store: data.store, currencies: data.currencies, shipping: data.shipping, languages: data.languages ?? [], regions: data.regions ?? [], loaded: true });
       // Sync module-level caches so non-React code (services, utils) picks up live data.
       const { syncCurrenciesFromSettings } = await import("@/data/currencies");
       const { syncShippingFromSettings } = await import("@/data/countries");

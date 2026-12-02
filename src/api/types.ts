@@ -108,5 +108,7 @@ export interface PublicSettingsResponse {
     social: { instagram: string; pinterest: string; facebook: string; youtube: string };
   };
   currencies: Array<{ code: CurrencyCode; name: string; rate: number; fractionDigits: number; roundingIncrement: number }>;
+  languages: Array<{ code: string; name: string }>;
+  regions: Array<{ code: string; name: string; languageCode: string; currency: string }>;
   shipping: { zones: PublicShippingZone[]; unsupportedMessage: Localized };
 }

@@ -8,6 +8,7 @@ import { AddressFields } from '@/components/checkout/AddressFields';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Dialog';
 import { Badge, EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback';
+import { ApiError } from '@/services/api';
 import { CheckboxField, TextField } from '@/components/ui/Form';
 import { useAsync, invalidateQueries } from '@/hooks/useAsync';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -73,8 +74,8 @@ export default function AddressesPage() {
       toast(t('account.addressSaved'), 'success');
       setEditing(null);
       refresh();
-    } catch {
-      toast(t('toast.error'), 'error');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('toast.error'), 'error');
     }
   };
 
@@ -83,8 +84,8 @@ export default function AddressesPage() {
     try {
       await authService.saveAddress({ ...a, isDefault: true });
       refresh();
-    } catch {
-      toast(t('toast.error'), 'error');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('toast.error'), 'error');
     } finally {
       setBusy(false);
     }
@@ -98,8 +99,8 @@ export default function AddressesPage() {
       toast(t('account.addressDeleted'), 'info');
       setDeleting(null);
       refresh();
-    } catch {
-      toast(t('toast.error'), 'error');
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : t('toast.error'), 'error');
     } finally {
       setBusy(false);
     }

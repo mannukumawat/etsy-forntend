@@ -12,14 +12,21 @@ import { estimatedReturnRefund } from '@/utils/refunds';
 import { RefundDestinationPicker } from '../refund/RefundDestinationPicker';
 import { RETURN_REASONS } from '../order.constants';
 
-export function ReturnItemPanel({ line, order, onClose }: { line: OrderLine; order: Order; onClose: () => void }) {
+export function ReturnItemPanel({ line, order, onClose, exchangeRef, replacementUnitPrice }: {
+  line: OrderLine;
+  order: Order;
+  onClose: () => void;
+  exchangeRef?: string;
+  replacementUnitPrice?: number;
+}) {
   const { t } = useTranslation();
   const loc = useLocalized();
   const lang = useLanguage();
   const navigate = useNavigate();
   const cancelledQty = line.cancelledQty ?? 0;
   const returnedQty = line.returnedQty ?? 0;
-  const maxQty = line.quantity - cancelledQty - returnedQty;
+  const exchangedQty = exchangeRef ? 0 : (line.exchangedQty ?? 0);
+  const maxQty = Math.max(0, line.quantity - cancelledQty - returnedQty - exchangedQty);
   const [qty, setQty] = useState(maxQty > 0 ? 1 : 0);
   const [reason, setReason] = useState<string>(RETURN_REASONS[0]);
   const [note, setNote] = useState('');
@@ -69,6 +76,7 @@ export function ReturnItemPanel({ line, order, onClose }: { line: OrderLine; ord
       const res = await returnsApi.createReturn({
         orderId: order.id,
         lineId: line.id,
+        exchangeRef,
         qty,
         reason,
         note: note || undefined,
@@ -85,7 +93,9 @@ export function ReturnItemPanel({ line, order, onClose }: { line: OrderLine; ord
     }
   };
 
-  const estimatedRefund = estimatedReturnRefund(order, line, qty);
+  const estimatedRefund = replacementUnitPrice != null
+    ? replacementUnitPrice * qty
+    : estimatedReturnRefund(order, line, qty);
 
   return (
     <div className="mt-3 space-y-4 rounded-xl border border-sand-200 bg-sand-50/70 p-4 text-sm">
@@ -169,7 +179,7 @@ export function ReturnItemPanel({ line, order, onClose }: { line: OrderLine; ord
             <p className="mt-1 text-base font-semibold text-ink">{formatMoney(estimatedRefund, order.currency, lang)}</p>
           </div>
 
-          <RefundDestinationPicker selectedAccountId={refundAccountId} onSelect={setRefundAccountId} />
+          <RefundDestinationPicker selectedAccountId={refundAccountId} onSelect={setRefundAccountId} paymentMethod={order.paymentMethod} />
 
           {err && <p className="text-xs text-red-700">{err}</p>}
           <div className="flex gap-2 pt-1">

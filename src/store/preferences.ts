@@ -70,7 +70,7 @@ function detectInitialCountryAndCurrency(): { country: string; currency: Currenc
           if (region === 'AU') return { country: 'AU', currency: 'AUD' };
           if (region === 'US') return { country: 'US', currency: 'USD' };
         }
-        if (lang.toLowerCase().startsWith('hi')) {
+        if (lang.toLowerCase() === 'en-in') {
           return { country: 'IN', currency: 'INR' };
         }
       }
@@ -87,21 +87,22 @@ const initialPrefs = detectInitialCountryAndCurrency();
 export const usePreferences = create<PreferencesState>()(
   persist(
     (set) => ({
-      currency: initialPrefs.currency,
-      deliveryCountry: initialPrefs.country,
+      currency: 'INR',
+      deliveryCountry: initialPrefs.country === 'US' || initialPrefs.country === 'GB' ? 'IN' : initialPrefs.country,
       setCurrency: (currency) => set({ currency }),
       setDeliveryCountry: (deliveryCountry) => set({ deliveryCountry }),
     }),
     {
       name: 'ys-prefs',
-      version: 1,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       partialize: ({ currency, deliveryCountry }) => ({ currency, deliveryCountry }),
+      migrate: () => ({ currency: 'INR', deliveryCountry: 'IN' }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<PreferencesState>;
         return {
           ...current,
-          currency: p.currency && CURRENCY_CODES.includes(p.currency) ? p.currency : current.currency,
+          currency: p.currency && CURRENCY_CODES.includes(p.currency) ? p.currency : 'INR',
           deliveryCountry: p.deliveryCountry && getCountry(p.deliveryCountry) ? p.deliveryCountry : current.deliveryCountry,
         };
       },

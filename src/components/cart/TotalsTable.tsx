@@ -11,6 +11,7 @@ interface TotalsTableProps {
   /** Shown instead of the shipping amount when shipping is unknown. */
   shippingPlaceholder?: ReactNode;
   showTax?: boolean;
+  taxLabel?: string;
   totalLabel?: string;
   snapshot?: RateSnapshot;
   /** `sm` = smaller total, for tight spots like the checkout sidebar. */
@@ -18,7 +19,7 @@ interface TotalsTableProps {
 }
 
 /** Subtotal / discount / shipping / tax / total, always labelled with the currency code. */
-export function TotalsTable({ totals, currency, couponCode, shippingPlaceholder, showTax = true, totalLabel, snapshot, size = 'md' }: TotalsTableProps) {
+export function TotalsTable({ totals, currency, couponCode, shippingPlaceholder, showTax = true, taxLabel, totalLabel, snapshot, size = 'md' }: TotalsTableProps) {
   const { t } = useTranslation();
   const lang = useLanguage();
   const fmt = (n: number) => formatMoney(n, currency, lang);
@@ -44,7 +45,7 @@ export function TotalsTable({ totals, currency, couponCode, shippingPlaceholder,
         </div>
         {showTax && (
           <div className={row}>
-            <dt className="text-ink-soft">{t('cart.tax', { rate: pct })}</dt>
+            <dt className="text-ink-soft">{taxLabel ?? t('cart.tax', { rate: pct })}</dt>
             <dd className="font-medium">{fmt(totals.tax)}</dd>
           </div>
         )}

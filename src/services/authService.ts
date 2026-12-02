@@ -8,7 +8,11 @@ export const authService = {
     return customerAuthApi.login(email, password);
   },
 
-  register(input: { name: string; email: string; phone?: string; password: string }): Promise<User> {
+  requestRegistrationOtp(email: string) {
+    return customerAuthApi.requestRegistrationOtp(email);
+  },
+
+  register(input: { name: string; email: string; phone?: string; password: string; otp: string }): Promise<User> {
     return customerAuthApi.register(input);
   },
 
@@ -27,12 +31,12 @@ export const authService = {
     return customerAuthApi.me();
   },
 
-  requestPasswordReset(email: string): Promise<void> {
+  requestPasswordReset(email: string) {
     return customerAuthApi.requestPasswordReset(email);
   },
 
-  confirmPasswordReset(token: string, password: string): Promise<void> {
-    return customerAuthApi.confirmPasswordReset(token, password);
+  confirmPasswordReset(email: string, otp: string, password: string): Promise<void> {
+    return customerAuthApi.confirmPasswordReset(email, otp, password);
   },
 
   updateProfile(patch: {

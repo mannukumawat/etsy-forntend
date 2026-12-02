@@ -8,6 +8,7 @@ export const returnsApi = {
   createReturn: (data: {
     orderId: string;
     lineId: string;
+    exchangeRef?: string;
     qty: number;
     reason: string;
     note?: string;

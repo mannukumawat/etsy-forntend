@@ -36,12 +36,18 @@ let onUnauthorized: UnauthorizedHandler | null = null;
 let handlingUnauthorized = false;
 let sessionCsrfToken: string | null = null;
 
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null;
+  const match = document.cookie.split('; ').find((row) => row.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null;
+}
+
 export function setCsrfToken(token: string | null) {
   sessionCsrfToken = token;
 }
 
 export function getCsrfToken(): string | null {
-  return sessionCsrfToken;
+  return sessionCsrfToken ?? readCookie('ys_customer_csrf');
 }
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
@@ -96,7 +102,7 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
   // The backend double-submits this cookie as a header on every mutating request from a signed-in
   // session (see backend/src/csrf.ts) — a no-op before any session cookie/csrf cookie exists yet.
-  const csrfToken = MUTATING_METHODS.has(method) ? sessionCsrfToken : null;
+  const csrfToken = MUTATING_METHODS.has(method) ? getCsrfToken() : null;
   const contentLang = method === 'GET' ? contentLanguage(toLanguageCode(i18n.language)) : null;
 
   let response: Response;

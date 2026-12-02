@@ -5,6 +5,7 @@ export const exchangesApi = {
   createExchange: (data: {
     orderId: string;
     lineId: string;
+    sourceExchangeRef?: string;
     qty: number;
     reason: string;
     note?: string;

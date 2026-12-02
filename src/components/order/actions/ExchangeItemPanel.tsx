@@ -10,7 +10,19 @@ import { formatMoney } from '@/utils/money';
 import { cn } from '@/utils/cn';
 import { EXCHANGE_REASONS } from '../order.constants';
 
-export function ExchangeItemPanel({ line, order, onClose }: { line: OrderLine; order: Order; onClose: () => void }) {
+export function ExchangeItemPanel({
+  line,
+  order,
+  onClose,
+  onSubmitted,
+  sourceExchangeRef,
+}: {
+  line: OrderLine;
+  order: Order;
+  onClose: () => void;
+  onSubmitted?: (qty: number, reference: string) => void;
+  sourceExchangeRef?: string;
+}) {
   const { t } = useTranslation();
   const loc = useLocalized();
   const lang = useLanguage();
@@ -79,12 +91,14 @@ export function ExchangeItemPanel({ line, order, onClose }: { line: OrderLine; o
       const res = await exchangesApi.createExchange({
         orderId: order.id,
         lineId: line.id,
+        sourceExchangeRef,
         qty,
         reason,
         note: note || undefined,
         replacementVariantId: selectedVariantId,
       });
       setExchangeRef(res.reference);
+      onSubmitted?.(qty, res.reference);
       invalidateQueries(`order:${order.id}`);
     } catch (e: unknown) {
       setErr(e instanceof Error ? e.message : t('toast.error'));

@@ -53,8 +53,7 @@ export default function LoginPage() {
       toast(t('toast.signedIn', { name: signedIn.name }), 'success');
       navigate(redirect, { replace: true });
     } catch (e) {
-      const code = e instanceof ApiError ? e.code : '';
-      setFormError(['invalid_credentials', 'no_account'].includes(code) ? t(`auth.errors.${code}`) : t('toast.error'));
+      setFormError(e instanceof ApiError ? e.message : t('toast.error'));
     }
   };
 

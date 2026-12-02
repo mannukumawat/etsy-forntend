@@ -52,6 +52,7 @@ export default function OrderDetailPage() {
   }
 
   const isDelivered = order.status === 'delivered';
+  const hasDeliveredReplacement = order.lines.some((line) => ['delivered', 'closed'].includes(line.exchangeStatus ?? ''));
   const isCancelled = order.status === 'cancelled';
   const deliveredEntry = order.timeline.find((e) => e.status === 'delivered');
   const showTracking = hasRealTracking(order.tracking);
@@ -78,7 +79,7 @@ export default function OrderDetailPage() {
         </p>
 
         {/* Prominent delivered line */}
-        {isDelivered && deliveredEntry && (
+        {isDelivered && deliveredEntry && !hasDeliveredReplacement && (
           <p className="mt-2 text-base font-semibold text-emerald-700">
             {t('order.deliveredOn', {
               date: formatDate(deliveredEntry.date, lang, { day: 'numeric', month: 'long', year: 'numeric' }),
@@ -86,14 +87,17 @@ export default function OrderDetailPage() {
             })}
           </p>
         )}
+        {hasDeliveredReplacement && (
+          <p className="mt-2 text-base font-semibold text-emerald-700">Exchange replacement delivered</p>
+        )}
       </div>
 
       {/* Two-column on desktop */}
       <div className="grid gap-3 md:gap-5 lg:grid-cols-[1fr_280px]">
         {/* Main: items */}
         <div className="min-w-0 space-y-3 md:space-y-5">
-          <section aria-labelledby="od-items" className="card -mx-4 rounded-none border-x-0 p-4 md:mx-0 md:rounded-2xl md:border-x md:p-5">
-            <h2 id="od-items" className="mb-4 text-sm font-semibold text-ink">
+          <section aria-labelledby="od-items">
+            <h2 id="od-items" className="mb-3 text-sm font-semibold text-ink">
               {t('order.items')}
             </h2>
             <OrderLines order={order} reviewLinks />

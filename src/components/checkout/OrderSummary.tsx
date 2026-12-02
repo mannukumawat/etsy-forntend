@@ -16,7 +16,7 @@ import { Skeleton } from '../ui/Feedback';
 
 type CartDetails = ReturnType<typeof useCartDetails>;
 
-function SummaryBody({ details, showCoupon }: { details: CartDetails; showCoupon: boolean }) {
+function SummaryBody({ details, showCoupon, serverTotals }: { details: CartDetails; showCoupon: boolean; serverTotals?: CheckoutTotalsResponse | null }) {
   const { t } = useTranslation();
   const loc = useLocalized();
   const money = useMoney();
@@ -79,7 +79,7 @@ function SummaryBody({ details, showCoupon }: { details: CartDetails; showCoupon
       </Link>
       {showCoupon && <CouponForm />}
       <TotalsTable
-        totals={details.totals}
+        totals={serverTotals ? { ...serverTotals.totals, taxRate: serverTotals.taxRate / 100 } : details.totals}
         currency={details.currency}
         couponCode={details.couponCode}
         shippingPlaceholder={<span className="text-amber-800">{t('cart.notAvailable')}</span>}
@@ -115,7 +115,7 @@ export function OrderSummary({ details, serverTotals, showCoupon = true }: { det
           </span>
         </button>
         <div id="mobile-summary" hidden={!open} className="border-t border-sand-200 p-4">
-          {open && <SummaryBody details={details} showCoupon={showCoupon} />}
+          {open && <SummaryBody details={details} showCoupon={showCoupon} serverTotals={serverTotals} />}
         </div>
       </div>
 
@@ -123,7 +123,7 @@ export function OrderSummary({ details, serverTotals, showCoupon = true }: { det
         <h2 id="order-summary-title" className="mb-4 border-b border-sand-200 pb-3 text-lg sm:text-xl">
           {t('cart.summary')}
         </h2>
-        <SummaryBody details={details} showCoupon={showCoupon} />
+        <SummaryBody details={details} showCoupon={showCoupon} serverTotals={serverTotals} />
       </aside>
     </>
   );

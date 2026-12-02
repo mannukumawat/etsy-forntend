@@ -9,6 +9,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/store/session';
 import { useLanguage } from '@/hooks/useLocale';
 import { formatDate } from '@/utils/dates';
+import { formatMoney } from '@/utils/money';
 import type { ExchangeRequest } from '@/types';
 import { cn } from '@/utils/cn';
 
@@ -122,11 +123,18 @@ export default function ExchangeDetailPage() {
               <dd>{exc.requestedQty}</dd>
               <dt className="text-ink-muted">{t('exchange.reasonLabel', { defaultValue: 'Reason' })}</dt>
               <dd>{t(`exchange.reason.${exc.reason}`, { defaultValue: exc.reason.replace(/_/g, ' ') })}</dd>
-              {exc.priceDifference !== 0 && (
+              {exc.priceDifference !== 0 && exc.currency && (
                 <>
                   <dt className="text-ink-muted">{t('exchange.priceDifference', { defaultValue: 'Price difference' })}</dt>
                   <dd className={exc.priceDifference > 0 ? 'text-red-700' : 'text-emerald-700'}>
-                    {exc.priceDifference > 0 ? `+${exc.priceDifference}` : exc.priceDifference}
+                    {exc.priceDifference > 0
+                      ? `+${formatMoney(exc.priceDifference, exc.currency, lang)}`
+                      : formatMoney(exc.priceDifference, exc.currency, lang)}
+                    <span className="ml-1 font-normal text-ink-muted">
+                      {exc.priceDifference < 0
+                        ? t('exchange.priceDiffRefund', { defaultValue: '(refund on approval)' })
+                        : t('exchange.priceDiffCharge', { defaultValue: '(payable on approval)' })}
+                    </span>
                   </dd>
                 </>
               )}

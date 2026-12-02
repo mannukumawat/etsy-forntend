@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, ChevronRight, CreditCard, Heart, HelpCircle, IndianRupee, LogOut, MapPin, MessageCircle, Package, RotateCcw } from 'lucide-react';
+import { ArrowRight, Bell, ChevronRight, CreditCard, Heart, HelpCircle, LogOut, MapPin, MessageCircle, Package, RotateCcw, Wallet } from 'lucide-react';
 import { OrderStatusBadge } from '@/components/order/OrderParts';
 import { ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { useAsync } from '@/hooks/useAsync';
@@ -87,12 +87,17 @@ export default function AccountPage() {
 
         <AccountMenuSection title={t('account.payments', { defaultValue: 'Payments & refunds' })} items={[
           { to: '/account/bank-upi', label: t('account.bankUpiDetails', { defaultValue: 'Bank & UPI Details' }), icon: CreditCard },
-          { to: '/account/payments', label: t('account.myPayments', { defaultValue: 'My Payments' }), icon: IndianRupee },
+          { to: '/account/wallet', label: t('nav.wallet', { defaultValue: 'Wallet' }), icon: Wallet },
         ]} />
 
         <section>
           <h2 className="mb-2 px-1 font-sans text-base font-semibold text-ink">{t('account.activity', { defaultValue: 'My Activity' })}</h2>
           <div className="overflow-hidden rounded-2xl border border-sand-200 bg-white shadow-sm">
+            <Link to="/account/notifications" className="flex min-h-14 items-center gap-3 border-b border-sand-200 px-4 py-3 text-sm font-medium text-ink">
+              <Bell className="h-5 w-5 text-brand-700" aria-hidden />
+              <span className="flex-1">{t('nav.notifications', { defaultValue: 'Notifications' })}</span>
+              <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden />
+            </Link>
             <Link to="/wishlist" className="flex min-h-14 items-center gap-3 border-b border-sand-200 px-4 py-3 text-sm font-medium text-ink">
               <Heart className="h-5 w-5 text-brand-700" aria-hidden />
               <span className="flex-1">{t('common.wishlist')}</span>

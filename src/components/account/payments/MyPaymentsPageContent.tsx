@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { IndianRupee, RotateCcw } from 'lucide-react';
+import { Wallet, RotateCcw } from 'lucide-react';
 import { returnsApi } from '@/api/returns';
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/Feedback';
 import { useAsync } from '@/hooks/useAsync';
@@ -9,6 +9,7 @@ import { useLanguage } from '@/hooks/useLocale';
 import { formatDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
 import { cn } from '@/utils/cn';
+import { usePreferences } from '@/store/preferences';
 import type { LanguageCode, ReturnRequest } from '@/types';
 
 const REFUND_STATUS_STYLES: Record<string, string> = {
@@ -18,7 +19,7 @@ const REFUND_STATUS_STYLES: Record<string, string> = {
   failed:     'bg-red-50 text-red-800 border-red-200',
 };
 
-function RefundCard({ ret, lang }: { ret: ReturnRequest; lang: LanguageCode }) {
+function RefundCard({ ret, lang, currency }: { ret: ReturnRequest; lang: LanguageCode; currency: string }) {
   const { t } = useTranslation();
   const refund = ret.refund;
   const amount = refund?.amount ?? ret.refundAmount ?? ret.refundableAmount;
@@ -49,9 +50,9 @@ function RefundCard({ ret, lang }: { ret: ReturnRequest; lang: LanguageCode }) {
 
       {/* Amount */}
       <div className="flex items-center gap-2">
-        <IndianRupee className="h-4 w-4 text-emerald-700" aria-hidden />
+        <Wallet className="h-4 w-4 text-emerald-700" aria-hidden />
         <span className="text-xl font-bold text-emerald-700">
-          {formatMoney(amount, 'INR', lang)}
+          {formatMoney(amount, currency, lang)}
         </span>
       </div>
 
@@ -83,6 +84,7 @@ function RefundCard({ ret, lang }: { ret: ReturnRequest; lang: LanguageCode }) {
 
 export default function MyPaymentsPage() {
   const lang = useLanguage();
+  const currency = usePreferences((s) => s.currency);
   const user = useAuth((s) => s.user)!;
   useDocumentTitle('My Payments');
 
@@ -124,7 +126,7 @@ export default function MyPaymentsPage() {
         {totalRefunded > 0 && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm">
             <p className="text-xs text-emerald-700">Total refunded</p>
-            <p className="font-bold text-emerald-800">{formatMoney(totalRefunded, 'INR', lang)}</p>
+            <p className="font-bold text-emerald-800">{formatMoney(totalRefunded, currency, lang)}</p>
           </div>
         )}
       </div>
@@ -132,14 +134,14 @@ export default function MyPaymentsPage() {
       {refundable.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Refunds</h2>
-          {refundable.map((r) => <RefundCard key={r.id} ret={r} lang={lang} />)}
+          {refundable.map((r) => <RefundCard key={r.id} ret={r} lang={lang} currency={currency} />)}
         </section>
       )}
 
       {pending.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Pending Refunds</h2>
-          {pending.map((r) => <RefundCard key={r.id} ret={r} lang={lang} />)}
+          {pending.map((r) => <RefundCard key={r.id} ret={r} lang={lang} currency={currency} />)}
         </section>
       )}
     </div>

@@ -7,7 +7,7 @@ export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
 export const effectivePrice = (v: Pick<ProductVariant, 'price' | 'salePrice'>): Minor => v.salePrice ?? v.price;
 
 export function totalStock(product: Product): number {
-  return product.variants.reduce((sum, v) => sum + v.stock, 0);
+  return product.variants.filter((v) => v.isVisible !== false).reduce((sum, v) => sum + v.stock, 0);
 }
 
 export function stockStatus(stock: number): StockStatus {
@@ -20,9 +20,9 @@ export function hasOptions(product: Product): boolean {
   return product.options.length > 0;
 }
 
-/** Variants compatible with a (possibly partial) selection. */
+/** Variants compatible with a (possibly partial) selection. Hidden variants never match. */
 export function matchingVariants(product: Product, selection: Selection): ProductVariant[] {
-  return product.variants.filter((v) =>
+  return product.variants.filter((v) => v.isVisible !== false).filter((v) =>
     Object.entries(selection).every(([optionId, valueId]) => !valueId || v.options[optionId] === valueId),
   );
 }

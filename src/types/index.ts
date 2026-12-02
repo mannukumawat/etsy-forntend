@@ -55,6 +55,8 @@ export interface ProductVariant {
   salePrice?: Minor;
   stock: number;
   images: ProductImage[];
+  /** The API normally strips hidden variants entirely; this is only a safety net if one arrives. */
+  isVisible?: boolean;
 }
 
 export interface Review {
@@ -270,7 +272,15 @@ export interface OrderLine {
   returnsAllowed?: boolean;
   exchangeAllowed?: boolean;
   returnRef?: string;
+  returnStatus?: string | null;
+  returnRefundAmount?: number | null;
   exchangeRef?: string;
+  /** Price of one selected replacement unit in the order currency. */
+  exchangeReplacementUnitPrice?: Minor | null;
+  /** Total replacement-minus-original difference for the active exchange. */
+  exchangePriceDifference?: Minor | null;
+  exchangeStatus?: string | null;
+  exchangeReplacementVariantId?: string | null;
 }
 
 export interface OrderTimelineEntry {
@@ -295,6 +305,7 @@ export interface Order {
   tax: Minor;
   taxRate: number;
   total: Minor;
+  refundedTotal: Minor;
   shippingMethod: { id: ShippingMethodId; minDays: number; maxDays: number };
   address: Address;
   paymentMethod: PaymentMethodPreview;
@@ -360,6 +371,7 @@ export interface ExchangeRequest {
   customerNote: string | null;
   status: ExchangeStatus;
   priceDifference: number;
+  currency: string | null;
   exchangeWindowDays: number;
   replacementCarrier: string | null;
   replacementTracking: string | null;

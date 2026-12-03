@@ -5,6 +5,7 @@ import { ArrowRight, Check, SlidersHorizontal, Star } from 'lucide-react';
 import { WishlistButton } from '@/components/product/WishlistButton';
 import { Drawer } from '@/components/ui/Dialog';
 import { CATEGORY_BY_SLUG } from '@/data/categories';
+import { CURRENCIES } from '@/data/currencies';
 import { useAsync } from '@/hooks/useAsync';
 import { useLocalized, useMoney } from '@/hooks/useLocale';
 import { productService } from '@/services/productService';
@@ -110,10 +111,11 @@ function FilterDrawer({
 }) {
   const { t } = useTranslation();
   const money = useMoney();
-  const unit = (n: number) => money.format(n * 10 ** (money.currency === 'INR' ? 0 : 2)).replace(/[.,]00$/, '');
+  const currencyFractionDigits = CURRENCIES[money.currency]?.fractionDigits ?? 2;
+  const unit = (n: number) => money.format(n * 10 ** currencyFractionDigits).replace(/[.,]00$/, '');
   // Bands follow the live Admin-managed catalogue instead of fixed currency-specific values.
   const [a, b, c] = useMemo(() => {
-    const factor = money.currency === 'INR' ? 1 : 100;
+    const factor = 10 ** currencyFractionDigits;
     const prices = products.map((product) => money.convert(priceRange(product.variants).min) / factor).sort((x, y) => x - y);
     const at = (ratio: number) => Math.max(1, Math.round(prices[Math.min(prices.length - 1, Math.floor(prices.length * ratio))] ?? 1));
     return [at(0.25), at(0.5), at(0.75)] as const;
@@ -220,7 +222,7 @@ export function HubSection({ title, products }: { title: string; products: Produ
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
 
   const filtered = useMemo(() => {
-    const factor = money.currency === 'INR' ? 1 : 100;
+    const factor = 10 ** (CURRENCIES[money.currency]?.fractionDigits ?? 2);
     return products.filter((p) => {
       const range = priceRange(p.variants);
       if (filters.onSale && range.compareAt === undefined) return false;

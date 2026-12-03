@@ -23,7 +23,7 @@ function getCurrencySymbol(code: string): string {
 
 /** Currency a shopper from this region most likely wants (backend-driven). */
 export function currencyForRegion(regionCode: string, regions: Array<{ code: string; currency: string }>): CurrencyCode {
-  return (regions.find((r) => r.code === regionCode)?.currency ?? 'INR') as CurrencyCode;
+  return (regions.find((r) => r.code === regionCode)?.currency ?? 'USD') as CurrencyCode;
 }
 
 /** Language a shopper from this region most likely reads (backend-driven). */
@@ -46,7 +46,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
 
   // Filter regions to those whose currency is enabled in admin
   const enabledCurrencyCodes = useMemo(
-    () => new Set(backendCurrencies.length > 0 ? backendCurrencies.map((c) => c.code) : ['INR']),
+    () => new Set(backendCurrencies.length > 0 ? backendCurrencies.map((c) => c.code) : ['USD']),
     [backendCurrencies],
   );
   const regions = useMemo(
@@ -54,7 +54,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
     [backendRegions, enabledCurrencyCodes],
   );
   const activeCurrencies = useMemo(
-    () => backendCurrencies.length > 0 ? backendCurrencies : [{ code: 'INR' as CurrencyCode, name: 'Indian Rupee', rate: 1, fractionDigits: 2, roundingIncrement: 1 }],
+    () => backendCurrencies.length > 0 ? backendCurrencies : [{ code: 'USD' as CurrencyCode, name: 'US Dollar', rate: 1, fractionDigits: 2, roundingIncrement: 1 }],
     [backendCurrencies],
   );
   // Languages filtered to those that have a matching enabled region

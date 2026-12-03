@@ -35,6 +35,7 @@ interface TopupModalProps {
 
 function TopupModal({ onClose, onSuccess }: TopupModalProps) {
   const { t } = useTranslation();
+  const currency = usePreferences((s) => s.currency);
   const [amountMajor, setAmountMajor] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,7 +61,7 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
         });
       }
 
-      const { topupId, razorpayOrderId, razorpayKeyId, amountMinor: actualMinor, currency: actualCurrency } = await walletApi.createTopup(amountMinor, 'INR');
+      const { topupId, razorpayOrderId, razorpayKeyId, amountMinor: actualMinor, currency: actualCurrency } = await walletApi.createTopup(amountMinor, currency);
 
       const rzp = new window.Razorpay({
         key: razorpayKeyId,
@@ -99,7 +100,7 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
           {t('wallet.addMoney', { defaultValue: 'Add Money' })}
         </h2>
         <label className="block text-sm font-medium text-ink-soft mb-1">
-          {t('wallet.amountLabel', { defaultValue: 'Amount (INR)', currency: 'INR' })}
+          {t('wallet.amountLabel', { defaultValue: `Amount (${currency})`, currency })}
         </label>
         <input
           type="number"

@@ -26,7 +26,7 @@ const FALLBACK_CURRENCY_BY_COUNTRY: Record<string, CurrencyCode> = {
 function resolveSafeCurrency(code: string | null | undefined, availableCodes: string[] = CURRENCY_CODES): CurrencyCode {
   if (code && availableCodes.includes(code)) return code;
   if (availableCodes.includes('USD')) return 'USD';
-  return (availableCodes[0] ?? 'INR') as CurrencyCode;
+  return (availableCodes[0] ?? 'USD') as CurrencyCode;
 }
 
 /** Picks the enabled currency matching a delivery country from backend regions, with safe fallbacks. */

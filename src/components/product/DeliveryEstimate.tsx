@@ -3,6 +3,7 @@ import { Truck } from 'lucide-react';
 import { useCountries } from '@/hooks/useCountries';
 import { useLanguage, useMoney } from '@/hooks/useLocale';
 import { usePreferences } from '@/store/preferences';
+import { useSiteSettings } from '@/store/siteSettings';
 import { deliveryWindow, formatShortDate } from '@/utils/dates';
 import { getShippingQuotes } from '@/utils/shipping';
 import { SelectField } from '../ui/Form';
@@ -13,6 +14,9 @@ export function DeliveryEstimate() {
   const lang = useLanguage();
   const money = useMoney();
   const { list, nameOf } = useCountries();
+  const backendRegions = useSiteSettings((s) => s.regions);
+  const regionCodes = new Set(backendRegions.map((r) => r.code));
+  const filteredList = backendRegions.length > 0 ? list.filter((c) => regionCodes.has(c.code)) : list;
   const country = usePreferences((s) => s.deliveryCountry);
   const setCountry = usePreferences((s) => s.setDeliveryCountry);
   const quotes = getShippingQuotes(country, money.currency, money.snapshot);
@@ -27,7 +31,7 @@ export function DeliveryEstimate() {
         {t('product.delivery')}
       </h2>
       <SelectField label={t('product.deliverTo')} value={country} onChange={(e) => setCountry(e.target.value)} containerClassName="mt-3" className="h-10 py-2 text-sm" required>
-        {list.map((c) => (
+        {filteredList.map((c) => (
           <option key={c.code} value={c.code}>
             {c.zone ? c.label : t('address.notShipping', { country: c.label })}
           </option>

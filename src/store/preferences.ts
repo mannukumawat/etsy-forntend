@@ -98,7 +98,7 @@ export function detectInitialCountryAndCurrency(): { country: string; currency: 
     // ignore
   }
 
-  return { country: 'IN', currency: resolveCurrencyForCountry('IN', [], []) };
+  return { country: 'US', currency: resolveCurrencyForCountry('US', [], []) };
 }
 
 const initialPrefs = detectInitialCountryAndCurrency();

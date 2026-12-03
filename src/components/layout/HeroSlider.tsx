@@ -175,20 +175,20 @@ export function HeroSlider({ slides, autoplayMs = 5000, compact = false, linkWho
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/30 to-transparent md:bg-gradient-to-r md:from-black/60 md:via-black/30 md:to-transparent" aria-hidden />
                 {isActive && (slide.title || slide.badge) && (
-                  <div className="relative flex h-full flex-col justify-center px-7 py-8 min-[390px]:px-9 sm:px-14 lg:px-20">
+                  <div className="relative flex h-full min-w-0 flex-col justify-center px-5 py-8 min-[390px]:px-7 sm:px-14 lg:px-20">
                     {slide.badge && (
-                      <div className="hero-text-in mb-3 inline-flex items-center gap-2 self-start rounded-full border border-white/30 bg-white/20 px-3.5 py-1 text-xs font-semibold tracking-wide text-white shadow-xs backdrop-blur-md sm:mb-4">
+                      <div className="hero-text-in mb-3 inline-flex max-w-full items-center gap-1.5 self-start rounded-full border border-white/30 bg-white/20 px-3 py-1 text-[10px] font-semibold tracking-wide text-white shadow-xs backdrop-blur-md sm:mb-4 sm:gap-2 sm:px-3.5 sm:text-xs">
                         <Sparkles className="h-3.5 w-3.5 text-amber-300" aria-hidden />
-                        <span>{slide.badge}</span>
+                        <span className="truncate">{slide.badge}</span>
                       </div>
                     )}
                     {slide.title && (
-                      <h2 className={cn('hero-text-in max-w-xl font-serif font-semibold leading-[1.1] text-white drop-shadow-sm line-clamp-3', compact ? 'text-[26px] min-[390px]:text-3xl lg:text-4xl' : 'text-[26px] min-[390px]:text-[30px] sm:text-4xl lg:text-6xl')}>{slide.title}</h2>
+                      <h2 className={cn('hero-text-in max-w-xl font-serif font-semibold leading-[1.1] text-white drop-shadow-sm line-clamp-3', compact ? 'text-2xl min-[390px]:text-3xl lg:text-4xl' : 'text-2xl min-[390px]:text-[28px] sm:text-4xl lg:text-6xl')}>{slide.title}</h2>
                     )}
                     {slide.subtitle && (
-                      <p className="hero-text-in-delay mt-4 max-w-md text-base text-white/85 line-clamp-2 lg:text-lg">{slide.subtitle}</p>
+                      <p className="hero-text-in-delay mt-3 max-w-md text-sm text-white/85 line-clamp-2 sm:mt-4 sm:text-base lg:text-lg">{slide.subtitle}</p>
                     )}
-                    {!linkWholeSlide && <div className="hero-text-in-btn mt-5 flex flex-wrap gap-3 sm:mt-7">
+                    {!linkWholeSlide && <div className="hero-text-in-btn mt-5 flex min-w-0 flex-col items-start gap-2 min-[420px]:flex-row min-[420px]:flex-wrap min-[420px]:gap-3 sm:mt-7">
                       {slide.ctaHref && slide.ctaLabel && (
                         <ButtonLink to={slide.ctaHref} size="lg" className="!bg-white !text-gray-900 hover:!bg-sand-100 shadow-md font-semibold">
                           {slide.ctaLabel} <ArrowRight className="h-4 w-4" aria-hidden />

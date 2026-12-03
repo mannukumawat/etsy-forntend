@@ -19,7 +19,7 @@ interface AddressFieldsProps<T extends AddressFormValues> {
  */
 export function AddressFields<T extends AddressFormValues>({ form, idPrefix, onCountryChange }: AddressFieldsProps<T>) {
   const { t } = useTranslation();
-  const { list, nameOf } = useCountries();
+  const { list, nameOf, settingsLoaded } = useCountries();
   // The generic form contains every address field; narrow it for type-safe field names.
   const f = form as unknown as UseFormReturn<AddressFormValues>;
   const {
@@ -31,6 +31,7 @@ export function AddressFields<T extends AddressFormValues>({ form, idPrefix, onC
 
   const countryCode = watch('country');
   const country = getCountry(countryCode);
+  const shippableCountries = list.filter((candidate) => candidate.zone);
   const fmt = country?.format;
   const id = (name: string) => `${idPrefix}-${name}`;
 
@@ -63,11 +64,11 @@ export function AddressFields<T extends AddressFormValues>({ form, idPrefix, onC
       </div>
       <TextField id={id('fullName')} label={t('address.fullName')} autoComplete="name" required error={errors.fullName?.message} containerClassName="sm:col-span-2" {...register('fullName')} />
 
-      <SelectField id={id('country')} label={t('address.country')} autoComplete="country" required error={errors.country?.message} containerClassName="sm:col-span-2" {...countryField}>
+      <SelectField id={id('country')} label={t('address.country')} autoComplete="country" required disabled={!settingsLoaded} error={errors.country?.message} containerClassName="sm:col-span-2" {...countryField}>
         <option value="">{t('address.select')}</option>
-        {list.map((c) => (
+        {shippableCountries.map((c) => (
           <option key={c.code} value={c.code}>
-            {c.zone ? c.label : t('address.notShipping', { country: c.label })}
+            {c.label}
           </option>
         ))}
       </SelectField>

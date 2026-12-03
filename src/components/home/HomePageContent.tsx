@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Flame, Heart, Instagram, Leaf, RotateCcw, ShieldCheck, Sparkles, Truck } from 'lucide-react';
 import { ProductGrid, ProductGridSkeleton } from '@/components/product/ProductCard';
@@ -13,6 +13,7 @@ import { contentService } from '@/services/contentService';
 import { productService } from '@/services/productService';
 import type { Product } from '@/types';
 import type { PublicItemGroup } from '@/api/itemGroups';
+import type { StorefrontHomepageContent } from '@/api/types';
 
 function Section({
   title,
@@ -77,7 +78,7 @@ function InfiniteMarquee() {
 }
 
 /** Deluxe Circular Category Bubbles with Counts */
-function CategoryBubbles() {
+function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
   const { t } = useTranslation();
   const loc = useLocalized();
   const { data: categoriesWithCounts, isLoading } = useAsync('catalog:categories:counts', () =>
@@ -100,7 +101,10 @@ function CategoryBubbles() {
   }
 
   // Filter out any virtual categories and take top 6
-  const items = (categoriesWithCounts ?? []).filter((c) => c.slug !== '__on_sale__').slice(0, 6);
+  const available = (categoriesWithCounts ?? []).filter((c) => c.slug !== '__on_sale__');
+  const items = featuredIds.length
+    ? featuredIds.map((id) => available.find((category) => category.id === id)).filter((category): category is NonNullable<typeof category> => !!category).slice(0, 6)
+    : available.slice(0, 6);
   if (!items.length) return null;
 
   return (
@@ -390,8 +394,12 @@ function EditorialBentoGrid() {
 }
 
 /** Maker's Story & Jaipur Artisan Heritage Section */
-function MakerHeritageStory() {
+function MakerHeritageStory({ story }: { story?: StorefrontHomepageContent['story'] }) {
   const { t } = useTranslation();
+  const loc = useLocalized();
+  const title = story ? loc(story.title) : '';
+  const body = story ? loc(story.body) : '';
+  const ctaLabel = story ? loc(story.ctaLabel) : '';
 
   return (
     <section className="container-site mt-16 sm:mt-24" aria-label="Maker's Heritage Story">
@@ -401,7 +409,7 @@ function MakerHeritageStory() {
           <div className="relative lg:col-span-5">
             <div className="relative overflow-hidden rounded-2xl shadow-lg ring-1 ring-sand-300">
               <img
-                src="https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=900&q=80"
+                src={story?.image || 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=900&q=80'}
                 alt="Artisan hands shaping pottery on the wheel"
                 loading="lazy"
                 className="aspect-4/3 w-full object-cover sm:aspect-square"
@@ -428,10 +436,10 @@ function MakerHeritageStory() {
               {t('home.storyEyebrow', { defaultValue: 'The Art of Slow Living' })}
             </span>
             <h2 className="mt-4 font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-              {t('home.storyTitle', { defaultValue: 'Crafted with Patience, Intention, and Soul.' })}
+              {title || t('home.storyTitle', { defaultValue: 'Crafted with Patience, Intention, and Soul.' })}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink-soft sm:text-base">
-              {t('home.storyBody', {
+              {body || t('home.storyBody', {
                 defaultValue:
                   'In a world of fast mass production, we cherish the marks of the human hand — small textures, natural variations, and honest raw materials that make each piece uniquely yours. Every object is created in small batches to celebrate timeless slow living.',
               })}
@@ -455,10 +463,10 @@ function MakerHeritageStory() {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
-                to="/about"
+                to={story?.ctaHref || '/about'}
                 className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-ink/90 shadow-sm"
               >
-                {t('home.storyCta', { defaultValue: 'Read our story' })}
+                {ctaLabel || t('home.storyCta', { defaultValue: 'Read our story' })}
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
@@ -635,12 +643,45 @@ function ItemGroupSections() {
   );
 }
 
+function AdminProductSections({ content }: { content: NonNullable<Awaited<ReturnType<typeof contentService.getHomepage>>['content']> }) {
+  const { t } = useTranslation();
+  const rows = [
+    { key: 'featured', title: t('home.featured', { defaultValue: 'Featured products' }), ids: content.featuredProductIds, href: '/shop?sort=featured' },
+    { key: 'bestsellers', title: t('home.bestsellers', { defaultValue: 'Bestsellers' }), ids: content.bestsellerProductIds, href: '/shop?sort=featured' },
+    { key: 'new', title: t('home.newArrivals', { defaultValue: 'New arrivals' }), ids: content.newArrivalProductIds, href: '/new-in' },
+    { key: 'items', title: t('home.items', { defaultValue: 'Items' }), ids: content.itemsProductIds ?? [], href: '/shop' },
+    { key: 'transfer', title: t('home.transfer', { defaultValue: 'Transfer collection' }), ids: content.transferProductIds ?? [], href: '/shop' },
+  ].filter((row) => row.ids.length > 0);
+
+  return <>{rows.map(({ key, ...row }) => <AdminProductSection key={key} {...row} />)}</>;
+}
+
+function AdminProductSection({ title, ids, href }: { title: string; ids: string[]; href: string }) {
+  const { t } = useTranslation();
+  const { data, isLoading } = useAsync(`homepage:${ids.join(',')}`, () => productService.getByIds(ids));
+  return (
+    <Section title={title} link={{ to: href, label: t('common.viewAll', { defaultValue: 'View all' }) }}>
+      {isLoading ? <ProductGridSkeleton count={Math.min(ids.length, 6)} columns={4} /> : data?.length ? <ProductGrid products={data} columns={4} /> : null}
+    </Section>
+  );
+}
+
 export default function HomePage() {
   const loc = useLocalized();
   const { t } = useTranslation();
   useDocumentTitle(null);
-  const { data: homepage } = useAsync('content:homepage', () => contentService.getHomepage());
+  const { data: homepage, reload: reloadHomepage } = useAsync('content:homepage', () => contentService.getHomepage());
   const live = homepage?.content;
+
+  useEffect(() => {
+    const refresh = () => reloadHomepage();
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [reloadHomepage]);
 
   const slides: HeroSlide[] = [];
   if (live?.hero?.image) {
@@ -650,7 +691,7 @@ export default function HomePage() {
       title: loc(live.hero.title) || undefined,
       subtitle: loc(live.hero.subtitle) || undefined,
       ctaLabel: loc(live.hero.ctaLabel) || t('home.heroCta', { defaultValue: 'Explore Bestsellers' }),
-      ctaHref: '/shop',
+      ctaHref: live.hero.ctaHref || '/shop',
       secondaryLabel: t('home.heroSecondaryCta', { defaultValue: 'Discover Our Craft' }),
       secondaryHref: '/about',
     });
@@ -668,6 +709,10 @@ export default function HomePage() {
       secondaryHref: '/about',
     });
   }
+  for (const banner of live?.bannerSlides ?? []) {
+    if (!banner.image) continue;
+    slides.push({ image: banner.image, ctaHref: banner.ctaHref || '/shop' });
+  }
 
   return (
     <div className="pb-16 sm:pb-20">
@@ -682,7 +727,9 @@ export default function HomePage() {
       <InfiniteMarquee />
 
       {/* 3. Shop by Category (Etsy Luxe Circular Avatars with Item Counts) */}
-      <CategoryBubbles />
+      <CategoryBubbles featuredIds={live?.featuredCategoryIds} />
+
+      {live && <AdminProductSections content={live} />}
 
       {/* 4. Interactive Tabbed Collection Showcase (Instant Switcher) */}
       <InteractiveTabbedShowcase />
@@ -691,7 +738,7 @@ export default function HomePage() {
       <EditorialBentoGrid />
 
       {/* 6. Maker's Heritage Story & Jaipur Studio Narrative */}
-      <MakerHeritageStory />
+      <MakerHeritageStory story={live?.story} />
 
       {/* 7. Artisan Value Proposition & Why Choose Us (4 Elevated Cards) */}
       <ValuesSection />

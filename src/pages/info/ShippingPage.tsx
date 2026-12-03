@@ -35,6 +35,22 @@ export default function ShippingPage() {
   return (
     <CustomerCareShell title={title} intro={showUntranslated ? undefined : intro}>
       <Sections sections={sections} />
+      {rows.length > 0 && (
+        <section className="mt-8" aria-labelledby="shipping-rates-title">
+          <h2 id="shipping-rates-title" className="text-2xl">{t('nav.shipping')}</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {rows.map((row) => (
+              <article key={row.key} className="card p-4">
+                <h3 className="text-lg">{row.name}</h3>
+                <dl className="mt-3 space-y-2 text-sm">
+                  {row.standard && <div className="flex justify-between gap-4"><dt>{t('checkout.methods.standard')}</dt><dd className="text-right font-medium">{money.format(row.standard.price)} · {row.standard.minDays}–{row.standard.maxDays} days</dd></div>}
+                  {row.express && <div className="flex justify-between gap-4"><dt>{t('checkout.methods.express')}</dt><dd className="text-right font-medium">{money.format(row.express.price)} · {row.express.minDays}–{row.express.maxDays} days</dd></div>}
+                </dl>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
     </CustomerCareShell>
   );
 }

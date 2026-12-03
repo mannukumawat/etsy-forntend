@@ -6,12 +6,14 @@ import { Camera, User } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Form';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useMoney } from '@/hooks/useLocale';
 import { ApiError } from '@/services/api';
 import { authService } from '@/services/authService';
 import { useAuth, useCheckout } from '@/store/session';
 import { useUi } from '@/store/ui';
 import { profileSchema, type ProfileValues } from '@/utils/validation';
 import { cn } from '@/utils/cn';
+import { majorToBaseMinor } from '@/utils/money';
 
 type Tab = 'primary' | 'other' | 'settings';
 
@@ -29,7 +31,7 @@ function ExtField({
   value: string;
   onChange: (val: string) => void;
   type?: string;
-  options?: string[];
+  options?: Array<string | { value: string; label: string }>;
 }) {
   const cls = 'w-full rounded-lg border border-sand-300 bg-white px-3 py-2 text-sm text-ink focus:border-brand-500 focus:outline-none';
   if (options) {
@@ -38,7 +40,11 @@ function ExtField({
         <label className="mb-1.5 block text-xs font-medium text-ink-muted">{label}</label>
         <select value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
           <option value="">Select…</option>
-          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+          {options.map((option) => {
+            const value = typeof option === 'string' ? option : option.value;
+            const label = typeof option === 'string' ? option : option.label;
+            return <option key={value} value={value}>{label}</option>;
+          })}
         </select>
       </div>
     );
@@ -149,6 +155,7 @@ function DeleteAccountSection() {
 // ---- Main page ----
 export default function ProfilePage() {
   const { t } = useTranslation();
+  const money = useMoney();
   const MARITAL_OPTIONS = [
     t('profile.marital.single', { defaultValue: 'Single' }),
     t('profile.marital.married', { defaultValue: 'Married' }),
@@ -164,13 +171,17 @@ export default function ProfilePage() {
     t('profile.education.phd', { defaultValue: 'PhD' }),
     t('profile.education.other', { defaultValue: 'Other' }),
   ];
+  const incomeAmount = (inrMajor: number) =>
+    money.formatBase(majorToBaseMinor(inrMajor, 'INR', money.snapshot));
+  // Preserve the values already stored in customer profiles. Only the visible labels
+  // follow the currently selected storefront currency and live exchange-rate snapshot.
   const INCOME_OPTIONS = [
-    t('profile.income.below25k', { defaultValue: 'Below ₹25k' }),
-    t('profile.income.25to50k', { defaultValue: '₹25k–50k' }),
-    t('profile.income.50kto1L', { defaultValue: '₹50k–1L' }),
-    t('profile.income.1Lto2L', { defaultValue: '₹1L–2L' }),
-    t('profile.income.above2L', { defaultValue: 'Above ₹2L' }),
-    t('profile.income.preferNot', { defaultValue: 'Prefer not to say' }),
+    { value: t('profile.income.below25k', { defaultValue: 'Below ₹25k' }), label: `Below ${incomeAmount(25_000)}` },
+    { value: t('profile.income.25to50k', { defaultValue: '₹25k–50k' }), label: `${incomeAmount(25_000)}–${incomeAmount(50_000)}` },
+    { value: t('profile.income.50kto1L', { defaultValue: '₹50k–1L' }), label: `${incomeAmount(50_000)}–${incomeAmount(100_000)}` },
+    { value: t('profile.income.1Lto2L', { defaultValue: '₹1L–2L' }), label: `${incomeAmount(100_000)}–${incomeAmount(200_000)}` },
+    { value: t('profile.income.above2L', { defaultValue: 'Above ₹2L' }), label: `Above ${incomeAmount(200_000)}` },
+    { value: t('profile.income.preferNot', { defaultValue: 'Prefer not to say' }), label: t('profile.income.preferNot', { defaultValue: 'Prefer not to say' }) },
   ];
   const user = useAuth((s) => s.user)!;
   const setUser = useAuth((s) => s.setUser);

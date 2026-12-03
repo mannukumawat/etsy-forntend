@@ -9,7 +9,7 @@ import { useAsync } from '@/hooks/useAsync';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/store/session';
 import { formatDate } from '@/utils/dates';
-import { formatMoney } from '@/utils/money';
+import { CURRENCIES } from '@/data/currencies';
 import { useLanguage, useMoney } from '@/hooks/useLocale';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/Button';
@@ -46,7 +46,8 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
       setError(t('wallet.invalidAmount', { defaultValue: 'Enter a valid amount.' }));
       return;
     }
-    const amountMinor = Math.round(amount * 100);
+    const fractionDigits = CURRENCIES[currency]?.fractionDigits ?? 2;
+    const amountMinor = Math.round(amount * 10 ** fractionDigits);
     setLoading(true);
     setError(null);
     try {
@@ -129,7 +130,6 @@ function TopupModal({ onClose, onSuccess }: TopupModalProps) {
 export default function WalletPage() {
   const { t } = useTranslation();
   const lang = useLanguage();
-  const currency = usePreferences((s) => s.currency);
   const money = useMoney();
   const user = useAuth((s) => s.user)!;
   useDocumentTitle(t('account.wallet', { defaultValue: 'My Wallet' }));

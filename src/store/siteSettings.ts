@@ -28,11 +28,8 @@ export const useSiteSettings = create<SiteSettingsState>(() => fallback);
 
 let started = false;
 
-/** Called once from the app shell before first render. */
-export function initSiteSettings() {
-  if (started) return;
-  started = true;
-  fetchPublicSettings()
+export function refreshSiteSettings({ silent = true }: { silent?: boolean } = {}) {
+  return fetchPublicSettings()
     .then(async (data) => {
       useSiteSettings.setState({ store: data.store, currencies: data.currencies, shipping: data.shipping, languages: data.languages ?? [], regions: data.regions ?? [], loaded: true });
       // Sync module-level caches so non-React code (services, utils) picks up live data.
@@ -53,6 +50,13 @@ export function initSiteSettings() {
       useSiteSettings.setState({ loaded: true });
       // The store falls back to empty settings (blank name, no currencies),
       // which looks like a broken store rather than a failed request. Say so.
-      useUi.getState().toast(i18n.t('toast.settingsLoadFailed'), 'error');
+      if (!silent) useUi.getState().toast(i18n.t('toast.settingsLoadFailed'), 'error');
     });
+}
+
+/** Called once from the app shell before first render. */
+export function initSiteSettings() {
+  if (started) return;
+  started = true;
+  void refreshSiteSettings({ silent: false });
 }

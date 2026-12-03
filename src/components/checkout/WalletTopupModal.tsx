@@ -4,12 +4,13 @@ import { X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { walletApi } from '@/api/wallet';
 import { usePreferences } from '@/store/preferences';
+import { CURRENCIES } from '@/data/currencies';
 
 interface WalletTopupModalProps {
   /** Pre-fill the amount field with this value in display-currency major units (e.g. the shortfall). */
   suggestedMajor?: number;
   onClose: () => void;
-  /** Called with the new wallet balance (USD cents) after a successful topup. */
+  /** Called with the new wallet balance in the active currency's minor units. */
   onSuccess: (newBalanceMinor: number) => void;
 }
 
@@ -26,7 +27,8 @@ export function WalletTopupModal({ suggestedMajor, onClose, onSuccess }: WalletT
       setError(t('wallet.invalidAmount', { defaultValue: 'Enter a valid amount.' }));
       return;
     }
-    const amountMinor = Math.round(amount * 100);
+    const fractionDigits = CURRENCIES[currency]?.fractionDigits ?? 2;
+    const amountMinor = Math.round(amount * 10 ** fractionDigits);
     setLoading(true);
     setError(null);
     try {

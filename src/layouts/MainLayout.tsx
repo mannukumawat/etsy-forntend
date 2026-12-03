@@ -8,12 +8,14 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { Spinner } from '@/components/ui/Feedback';
 import { ToastViewport } from '@/components/ui/Toasts';
 import { setUnauthorizedHandler } from '@/api';
-import { useAsync } from '@/hooks/useAsync';
+import { invalidateQueries, useAsync } from '@/hooks/useAsync';
 import { useLocalized } from '@/hooks/useLocale';
 import { authService } from '@/services/authService';
 import { contentService } from '@/services/contentService';
 import { useAuth } from '@/store/session';
 import { useUi } from '@/store/ui';
+import { refreshSiteSettings } from '@/store/siteSettings';
+import { refreshCatalog } from '@/services/productService';
 
 /** Admin-published announcement when available. */
 function AnnouncementBar() {
@@ -31,12 +33,31 @@ export function MainLayout() {
   const isFeedbackRoute = /\/account\/orders\/[^/]+\/review\//.test(pathname);
   const isProductRoute = pathname.startsWith('/product/');
   const isCartRoute = pathname === '/cart';
+  const isCheckoutRoute = pathname.startsWith('/checkout');
+  const hasMobileActionBar = isProductRoute || isCartRoute || isCheckoutRoute || isFeedbackRoute;
   const closeCart = useUi((s) => s.closeCart);
   const setUser = useAuth((s) => s.setUser);
   const signOut = useAuth((s) => s.signOut);
   const toast = useUi((s) => s.toast);
 
   useEffect(() => closeCart(), [pathname, closeCart]);
+
+  useEffect(() => {
+    const refresh = () => {
+      refreshCatalog();
+      invalidateQueries('catalog:');
+      invalidateQueries('content:');
+      invalidateQueries('homepage:');
+      invalidateQueries('nav');
+      void refreshSiteSettings();
+    };
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   // Restores the signed-in customer from the httpOnly session cookie after a page refresh, and signs
   // the customer out locally (no redirect loop) if the server ever rejects a request as unauthorized.
@@ -79,8 +100,8 @@ export function MainLayout() {
           <Outlet />
         </Suspense>
       </main>
-      <div className="hidden md:block"><Footer /></div>
-      <MobileBottomNav />
+      {hasMobileActionBar ? <div className="hidden md:block"><Footer /></div> : <Footer />}
+      {!hasMobileActionBar && <MobileBottomNav />}
       <CartDrawer />
       <ToastViewport />
       <ScrollRestoration />

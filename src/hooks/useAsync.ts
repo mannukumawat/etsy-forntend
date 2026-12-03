@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-// Tiny data-fetching hook with a shared in-memory cache, so revisiting a page doesn't flash a skeleton.
-// Swap for TanStack Query (or similar) when the real API arrives.
+// Small stale-while-revalidate query cache. Admin can update the storefront from
+// another tab/device, so cached responses must expire and refetch on focus.
 
 type Status = 'idle' | 'loading' | 'success' | 'error';
 
@@ -13,42 +13,72 @@ interface State<T> {
 }
 
 const MAX_ENTRIES = 80;
-const cache = new Map<string, unknown>();
+const DEFAULT_STALE_MS = 15_000;
+type CacheEntry = { value: unknown; updatedAt: number };
+const cache = new Map<string, CacheEntry>();
+const inFlight = new Map<string, Promise<unknown>>();
+const invalidationListeners = new Set<(prefix: string) => void>();
 
 function remember(key: string, value: unknown) {
   cache.delete(key);
-  cache.set(key, value);
+  cache.set(key, { value, updatedAt: Date.now() });
   if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
+}
+
+function read(key: string | null): CacheEntry | undefined {
+  return key ? cache.get(key) : undefined;
+}
+
+function fetchOnce<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const running = inFlight.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  const request = fetcher()
+    .then((data) => {
+      remember(key, data);
+      return data;
+    })
+    .finally(() => inFlight.delete(key));
+  inFlight.set(key, request);
+  return request;
 }
 
 /** Drop cached entries whose key starts with `prefix` (e.g. after an order changes stock). */
 export function invalidateQueries(prefix: string) {
   for (const k of [...cache.keys()]) if (k.startsWith(prefix)) cache.delete(k);
+  for (const listener of invalidationListeners) listener(prefix);
 }
 
-export function useAsync<T>(key: string | null, fetcher: () => Promise<T>, options: { keepPrevious?: boolean } = {}) {
-  const { keepPrevious = false } = options;
+export function useAsync<T>(
+  key: string | null,
+  fetcher: () => Promise<T>,
+  options: { keepPrevious?: boolean; staleMs?: number; refetchOnFocus?: boolean } = {},
+) {
+  const { keepPrevious = false, staleMs = DEFAULT_STALE_MS, refetchOnFocus = true } = options;
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const [nonce, setNonce] = useState(0);
-  const [state, setState] = useState<State<T>>(() =>
-    key && cache.has(key) ? { key, status: 'success', data: cache.get(key) as T } : { key, status: key ? 'loading' : 'idle' },
-  );
+  const [state, setState] = useState<State<T>>(() => {
+    const cached = read(key);
+    return cached ? { key, status: 'success', data: cached.value as T } : { key, status: key ? 'loading' : 'idle' };
+  });
 
   useEffect(() => {
     if (!key) {
       setState({ key, status: 'idle' });
       return;
     }
-    if (cache.has(key)) {
-      setState({ key, status: 'success', data: cache.get(key) as T });
+    const cached = read(key);
+    if (cached && Date.now() - cached.updatedAt <= staleMs) {
+      setState({ key, status: 'success', data: cached.value as T });
       return;
     }
     let cancelled = false;
-    setState((prev) => ({ key, status: 'loading', data: keepPrevious ? prev.data : undefined }));
-    fetcherRef.current().then(
+    // Keep stale data visible while refreshing instead of flashing a mobile skeleton.
+    setState((prev) => cached
+      ? { key, status: 'success', data: cached.value as T }
+      : { key, status: 'loading', data: keepPrevious ? prev.data : undefined });
+    fetchOnce(key, fetcherRef.current).then(
       (data) => {
-        remember(key, data);
         if (!cancelled) setState({ key, status: 'success', data });
       },
       (error: unknown) => {
@@ -58,14 +88,39 @@ export function useAsync<T>(key: string | null, fetcher: () => Promise<T>, optio
     return () => {
       cancelled = true;
     };
-  }, [key, nonce, keepPrevious]);
+  }, [key, nonce, keepPrevious, staleMs]);
+
+  useEffect(() => {
+    if (!key) return;
+    const onInvalidate = (prefix: string) => {
+      if (key.startsWith(prefix)) setNonce((value) => value + 1);
+    };
+    invalidationListeners.add(onInvalidate);
+    return () => { invalidationListeners.delete(onInvalidate); };
+  }, [key]);
+
+  useEffect(() => {
+    if (!key || !refetchOnFocus) return;
+    const refreshIfStale = () => {
+      const cached = read(key);
+      if (!cached || Date.now() - cached.updatedAt > staleMs) setNonce((value) => value + 1);
+    };
+    const onVisibility = () => { if (document.visibilityState === 'visible') refreshIfStale(); };
+    window.addEventListener('focus', refreshIfStale);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', refreshIfStale);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [key, refetchOnFocus, staleMs]);
 
   // While an effect for a new key hasn't run yet, derive a consistent view.
   let view: State<T> = state;
   if (state.key !== key) {
+    const cached = read(key);
     view =
-      key && cache.has(key)
-        ? { key, status: 'success', data: cache.get(key) as T }
+      cached
+        ? { key, status: 'success', data: cached.value as T }
         : { key, status: key ? 'loading' : 'idle', data: keepPrevious ? state.data : undefined };
   }
 

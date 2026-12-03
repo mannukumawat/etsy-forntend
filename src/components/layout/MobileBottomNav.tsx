@@ -30,7 +30,7 @@ export function MobileBottomNav() {
   ];
 
   return (
-    <nav aria-label={t('a11y.primaryNav')} className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-50 border-t border-sand-200 bg-white/95 shadow-[0_-8px_24px_rgba(45,37,29,0.08)] backdrop-blur md:hidden">
+    <nav aria-label={t('a11y.primaryNav')} className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-40 border-t border-sand-200 bg-white/95 shadow-[0_-8px_24px_rgba(45,37,29,0.08)] backdrop-blur md:hidden">
       <div className="grid h-[58px] grid-cols-4 items-stretch">
         {items.map(({ to, label, icon: Icon, active, badge }) => (
           <Link key={to} to={to} aria-label={label} title={label} aria-current={active ? 'page' : undefined} className={cn('relative flex min-w-0 items-center justify-center', active ? 'text-brand-700' : 'text-ink-muted')}>

@@ -12,6 +12,7 @@ import { formatMoney } from '@/utils/money';
 import { useLanguage } from '@/hooks/useLocale';
 import { usePreferences } from '@/store/preferences';
 import { useUi } from '@/store/ui';
+import { CURRENCIES } from '@/data/currencies';
 
 const RAZORPAY_CONFIGURED = Boolean((import.meta.env.VITE_RAZORPAY_KEY_ID as string | undefined)?.trim());
 
@@ -91,7 +92,9 @@ export function PaymentStep({ onBack, onPlace, walletInfo, total, submitting, er
   const orderTotalMinor = walletInfo?.maxApplicableMinor ?? 0;
   const canCoverFull = balance >= orderTotalMinor && orderTotalMinor > 0;
   const hasPartialBalance = balance > 0 && balance < orderTotalMinor;
-  const shortfallMajor = orderTotalMinor > 0 ? Math.ceil((orderTotalMinor - balance) / 100) : 0;
+  const currencyFactor = 10 ** (CURRENCIES[currency]?.fractionDigits ?? 2);
+  const shortfallMinor = Math.max(0, orderTotalMinor - balance);
+  const shortfallMajor = shortfallMinor > 0 ? Math.ceil(shortfallMinor / currencyFactor) : 0;
 
   const walletSelected = method === 'wallet';
 
@@ -239,7 +242,7 @@ export function PaymentStep({ onBack, onPlace, walletInfo, total, submitting, er
                       )}>
                         <div>
                           <p className="text-sm font-medium text-ink">
-                            {t('checkout.walletAddShortfall', { amount: formatMoney(shortfallMajor * 100, currency, lang) })}
+                            {t('checkout.walletAddShortfall', { amount: formatMoney(shortfallMinor, currency, lang) })}
                           </p>
                           <p className="text-xs text-ink-muted">{t('checkout.walletThenFullPay', { defaultValue: 'Then pay full order from wallet.' })}</p>
                         </div>

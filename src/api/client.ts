@@ -47,7 +47,11 @@ export function setCsrfToken(token: string | null) {
 }
 
 export function getCsrfToken(): string | null {
-  return sessionCsrfToken ?? readCookie('ys_customer_csrf');
+  // The cookie is the server's source of truth. It can change while this tab is open when the
+  // customer signs in/out in another tab or when /auth/me repairs an older session. Preferring the
+  // in-memory value left this tab sending a stale header against the new cookie, causing intermittent
+  // "Missing or invalid CSRF token" errors until a full refresh.
+  return readCookie('ys_customer_csrf') ?? sessionCsrfToken;
 }
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler | null) {
@@ -91,7 +95,7 @@ function toApiError(status: number, parsed: unknown): ApiError {
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-async function request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+async function request<T>(method: string, path: string, options: RequestOptions = {}, csrfRetry = true): Promise<T> {
   if (!API_MODE) throw new ApiError('network', 'API mode is off (VITE_API_BASE_URL is not set).');
 
   const { body, signal, timeoutMs = API_TIMEOUT_MS } = options;
@@ -109,6 +113,9 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   try {
     response = await fetch(buildUrl(path, options.query), {
       method,
+      // Storefront data changes from Admin outside this tab. Never let the browser's
+      // HTTP cache turn a real reload into an old catalogue/content response.
+      ...(method === 'GET' ? { cache: 'no-store' as const } : {}),
       // Centralised so no call site deals with cookies. The backend allows this origin explicitly.
       credentials: 'include',
       headers: {
@@ -145,6 +152,28 @@ async function request<T>(method: string, path: string, options: RequestOptions 
   }
 
   if (!response.ok) {
+    const errorBody = (parsed as ApiErrorBody | null)?.error;
+    const isCsrfFailure =
+      response.status === 403 &&
+      errorBody?.code === 'forbidden' &&
+      /csrf token/i.test(errorBody.message ?? '');
+
+    // A CSRF rejection happens before the route handler, so the write has not run and is safe to
+    // retry once. Refreshing /me also repairs sessions created before the CSRF cookie existed.
+    if (csrfRetry && MUTATING_METHODS.has(method) && isCsrfFailure) {
+      try {
+        const session = await request<{ csrfToken?: string }>(
+          'GET',
+          '/api/customer/auth/me',
+          { skipAuthHandler: true },
+          false,
+        );
+        if (session.csrfToken) setCsrfToken(session.csrfToken);
+        return request<T>(method, path, options, false);
+      } catch {
+        // Preserve the original CSRF response when the session itself cannot be refreshed.
+      }
+    }
     if (response.status === 401 && !options.skipAuthHandler) handleUnauthorized();
     throw toApiError(response.status, parsed);
   }

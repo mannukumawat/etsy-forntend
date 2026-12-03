@@ -1,5 +1,6 @@
 import type { User } from "@/types";
 import { apiClient, setCsrfToken } from "./client";
+import { usePreferences } from "@/store/preferences";
 
 type CustomerSessionResponse = { customer: User; csrfToken: string };
 
@@ -20,7 +21,9 @@ export async function register(input: { name: string; email: string; phone?: str
 }
 
 export async function login(email: string, password: string): Promise<User> {
-  const { customer, csrfToken } = await apiClient.post<CustomerSessionResponse>("/api/customer/auth/login", { email, password }, { skipAuthHandler: true });
+  const timezone = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined;
+  const { currency: prefCurrency, deliveryCountry: loginCountry } = usePreferences.getState();
+  const { customer, csrfToken } = await apiClient.post<CustomerSessionResponse>("/api/customer/auth/login", { email, password, timezone, prefCurrency, loginCountry }, { skipAuthHandler: true });
   setCsrfToken(csrfToken);
   return customer;
 }

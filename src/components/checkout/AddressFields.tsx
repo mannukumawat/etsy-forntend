@@ -45,7 +45,10 @@ export function AddressFields<T extends AddressFormValues>({ form, idPrefix, onC
     },
   });
 
-  const phoneCodes = [...list].sort((a, b) => a.label.localeCompare(b.label));
+  // Keep phone country codes in the same admin-managed scope as delivery countries. Showing the
+  // full static country catalogue here was confusing and allowed a phone country the store does
+  // not ship to, even though the address country picker was correctly filtered.
+  const phoneCodes = [...shippableCountries].sort((a, b) => a.label.localeCompare(b.label));
   const phoneError = errors.phone?.message ?? errors.phoneCountry?.message;
 
   const fillFromLocation = (vals: Partial<AddressFormValues>) => {

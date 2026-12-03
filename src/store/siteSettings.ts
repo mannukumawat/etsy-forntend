@@ -40,6 +40,14 @@ export function initSiteSettings() {
       const { syncShippingFromSettings } = await import("@/data/countries");
       syncCurrenciesFromSettings(data.currencies);
       syncShippingFromSettings(data.shipping);
+      if (data.currencies.length > 0) {
+        const { usePreferences, resolveCurrencyForCountry } = await import("./preferences");
+        const enabledCodes = new Set(data.currencies.map((c) => c.code));
+        const { currency, deliveryCountry, setCurrency } = usePreferences.getState();
+        if (!enabledCodes.has(currency)) {
+          setCurrency(resolveCurrencyForCountry(deliveryCountry, data.regions ?? [], data.currencies));
+        }
+      }
     })
     .catch(() => {
       useSiteSettings.setState({ loaded: true });

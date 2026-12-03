@@ -103,6 +103,7 @@ export function Header() {
   const user = useAuth((s) => s.user);
   const openCart = useUi((s) => s.openCart);
   const deliveryCountry = usePreferences((s) => s.deliveryCountry);
+  const setDeliveryCountry = usePreferences((s) => s.setDeliveryCountry);
   const delivery = getCountry(deliveryCountry);
   const addresses = useAsync(user ? `addresses:header:${user.id}` : null, () => authService.listAddresses());
   const [selectedAddressId, setSelectedAddressId] = useState(() => localStorage.getItem('etcy:delivery-address'));
@@ -139,8 +140,10 @@ export function Header() {
   }, [selectedAddress, selectedAddressId]);
 
   const selectDeliveryAddress = (id: string) => {
+    const address = addresses.data?.find((item) => item.id === id);
     setSelectedAddressId(id);
     localStorage.setItem('etcy:delivery-address', id);
+    if (address) setDeliveryCountry(address.country);
     setLocationOpen(false);
   };
 

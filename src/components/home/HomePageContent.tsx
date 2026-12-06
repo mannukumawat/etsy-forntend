@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Flame, Heart, Instagram, Leaf, RotateCcw, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import { ArrowRight, Flame, Heart, Instagram, Leaf, ShieldCheck, Sparkles } from 'lucide-react';
 import { ProductGrid, ProductGridSkeleton } from '@/components/product/ProductCard';
 import { StoreReviews } from '@/components/product/StoreReviews';
 import { HeroSlider, type HeroSlide } from '@/components/layout/HeroSlider';
@@ -15,6 +15,45 @@ import type { Product } from '@/types';
 import type { PublicItemGroup } from '@/api/itemGroups';
 import type { StorefrontHomepageContent } from '@/api/types';
 
+const SECTION_GAP = 'mt-14 sm:mt-20';
+
+function SectionHeader({
+  id,
+  eyebrow,
+  title,
+  subtitle,
+  link,
+  align = 'left',
+}: {
+  id?: string;
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  link?: { to: string; label: string };
+  align?: 'left' | 'center';
+}) {
+  const heading = (
+    <div>
+      {eyebrow && <span className="text-xs font-semibold uppercase tracking-widest text-brand-700">{eyebrow}</span>}
+      <h2 id={id} className={`${eyebrow ? 'mt-1 ' : ''}font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl`}>
+        {title}
+      </h2>
+      {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+    </div>
+  );
+  if (align === 'center') return <div className="mb-6 text-center">{heading}</div>;
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-3">
+      {heading}
+      {link && (
+        <Link to={link.to} className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:underline">
+          {link.label} <ArrowRight className="h-4 w-4" aria-hidden />
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function Section({
   title,
   subtitle,
@@ -28,20 +67,8 @@ function Section({
 }) {
   const id = `sec-${title.replace(/\W+/g, '-').toLowerCase()}`;
   return (
-    <section aria-labelledby={id} className="container-site mt-14 lg:mt-20">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-3">
-        <div>
-          <h2 id={id} className="font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-            {title}
-          </h2>
-          {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
-        </div>
-        {link && (
-          <Link to={link.to} className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:underline">
-            {link.label} <ArrowRight className="h-4 w-4" aria-hidden />
-          </Link>
-        )}
-      </div>
+    <section aria-labelledby={id} className={`container-site ${SECTION_GAP}`}>
+      <SectionHeader id={id} title={title} subtitle={subtitle} link={link} />
       {children}
     </section>
   );
@@ -108,22 +135,14 @@ function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
   if (!items.length) return null;
 
   return (
-    <section aria-label={t('home.shopByCategory', { defaultValue: 'Shop by Category' })} className="container-site mt-12 sm:mt-16">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-3">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-700">
-            {t('home.exploreCraft', { defaultValue: 'Explore the Studio' })}
-          </span>
-          <h2 className="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-            {t('home.shopByCategory', { defaultValue: 'Shop by Category' })}
-          </h2>
-        </div>
-        <Link to="/shop" className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:underline">
-          {t('home.allCategories', { defaultValue: 'Browse All Categories' })} <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
-      </div>
+    <section aria-label={t('home.shopByCategory', { defaultValue: 'Shop by Category' })} className={`container-site ${SECTION_GAP}`}>
+      <SectionHeader
+        eyebrow={t('home.exploreCraft', { defaultValue: 'Explore the Studio' })}
+        title={t('home.shopByCategory', { defaultValue: 'Shop by Category' })}
+        link={{ to: '/shop', label: t('home.allCategories', { defaultValue: 'Browse All Categories' }) }}
+      />
 
-      <div className="scrollbar-none mt-8 flex snap-x gap-4 overflow-x-auto pb-4 sm:grid sm:grid-cols-3 sm:gap-6 md:grid-cols-6">
+      <div className="scrollbar-none flex snap-x gap-4 overflow-x-auto pb-4 [mask-image:linear-gradient(to_right,#000_88%,transparent)] sm:grid sm:grid-cols-3 sm:gap-6 sm:[mask-image:none] md:grid-cols-6">
         {items.map((cat) => (
           <Link
             key={cat.slug}
@@ -131,18 +150,24 @@ function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
             className="group flex w-32 shrink-0 snap-start flex-col items-center text-center transition sm:w-auto"
           >
             <span className="relative block h-28 w-28 overflow-hidden rounded-full bg-sand-100 p-1.5 shadow-sm ring-2 ring-sand-200 transition-all duration-300 group-hover:scale-105 group-hover:ring-brand-600 group-hover:shadow-md sm:h-32 sm:w-32 lg:h-36 lg:w-36">
-              <img
-                src={cat.image?.src || '/favicon.png'}
-                alt={loc(cat.name)}
-                loading="lazy"
-                className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
-              />
+              {cat.image?.src ? (
+                <img
+                  src={cat.image.src}
+                  alt=""
+                  loading="lazy"
+                  className="h-full w-full rounded-full object-cover transition-transform duration-500 group-hover:scale-110"
+                />
+              ) : (
+                <span aria-hidden className="flex h-full w-full items-center justify-center rounded-full bg-sand-200 font-serif text-3xl font-semibold text-ink-soft">
+                  {loc(cat.name).charAt(0)}
+                </span>
+              )}
             </span>
             <span className="mt-3 font-serif text-sm font-semibold text-ink transition-colors group-hover:text-brand-700 sm:text-base">
               {loc(cat.name)}
             </span>
             {cat.count > 0 && (
-              <span className="mt-1 rounded-full bg-sand-100 px-2.5 py-0.5 text-[11px] font-medium text-ink-muted group-hover:bg-sand-200">
+              <span className="mt-1 rounded-full bg-sand-100 px-2.5 py-0.5 text-xs font-medium text-ink-soft group-hover:bg-sand-200">
                 {t('home.piecesCount', { count: cat.count, defaultValue: `${cat.count} Pieces` })}
               </span>
             )}
@@ -193,13 +218,13 @@ function InteractiveTabbedShowcase() {
   }
 
   return (
-    <section className="container-site mt-16 sm:mt-20" aria-label="Curated Collection Showcase">
+    <section className={`container-site ${SECTION_GAP}`} aria-label="Curated Collection Showcase">
       <div className="flex flex-col items-center text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-sand-300 bg-sand-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-800">
           <Sparkles className="h-3.5 w-3.5 text-amber-600" />
           {t('home.curatedCollectionTag', { defaultValue: 'Handpicked Editions' })}
         </span>
-        <h2 className="mt-3 font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+        <h2 className="mt-3 font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           {t('home.tabSectionTitle', { defaultValue: 'The Artisan Showcase' })}
         </h2>
         <p className="mt-2 max-w-xl text-sm text-ink-muted sm:text-base">
@@ -217,6 +242,7 @@ function InteractiveTabbedShowcase() {
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 sm:text-sm ${
                   isActive
@@ -263,20 +289,12 @@ function EditorialBentoGrid() {
   const { t } = useTranslation();
 
   return (
-    <section className="container-site mt-16 sm:mt-24" aria-label="Curated Lifestyle Collections">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-3">
-        <div>
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-700">
-            {t('home.bentoEyebrow', { defaultValue: 'Editorial Curations' })}
-          </span>
-          <h2 className="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-            {t('home.bentoTitle', { defaultValue: 'Stories in Clay, Metal & Fiber' })}
-          </h2>
-        </div>
-        <Link to="/shop" className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-700 transition hover:underline">
-          {t('common.viewAll', { defaultValue: 'View all' })} <ArrowRight className="h-4 w-4" aria-hidden />
-        </Link>
-      </div>
+    <section className={`container-site ${SECTION_GAP}`} aria-label="Curated Lifestyle Collections">
+      <SectionHeader
+        eyebrow={t('home.bentoEyebrow', { defaultValue: 'Editorial Curations' })}
+        title={t('home.bentoTitle', { defaultValue: 'Stories in Clay, Metal & Fiber' })}
+        link={{ to: '/shop', label: t('common.viewAll', { defaultValue: 'View all' }) }}
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12 lg:gap-6">
         {/* Large Tile: Ceramics */}
@@ -402,7 +420,7 @@ function MakerHeritageStory({ story }: { story?: StorefrontHomepageContent['stor
   const ctaLabel = story ? loc(story.ctaLabel) : '';
 
   return (
-    <section className="container-site mt-16 sm:mt-24" aria-label="Maker's Heritage Story">
+    <section className={`container-site ${SECTION_GAP}`} aria-label="Maker's Heritage Story">
       <div className="overflow-hidden rounded-3xl border border-sand-200 bg-sand-100/60 p-6 sm:p-10 lg:p-14">
         <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Visual Maker Photo */}
@@ -412,7 +430,7 @@ function MakerHeritageStory({ story }: { story?: StorefrontHomepageContent['stor
                 src={story?.image || 'https://images.unsplash.com/photo-1565193566173-7a0ee3dbe261?auto=format&fit=crop&w=900&q=80'}
                 alt="Artisan hands shaping pottery on the wheel"
                 loading="lazy"
-                className="aspect-4/3 w-full object-cover sm:aspect-square"
+                className="aspect-[4/3] w-full object-cover sm:aspect-square"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
               <div className="absolute bottom-4 left-4 right-4 rounded-xl bg-white/95 p-3.5 shadow-md backdrop-blur-sm sm:bottom-6 sm:left-6 sm:right-6">
@@ -421,8 +439,8 @@ function MakerHeritageStory({ story }: { story?: StorefrontHomepageContent['stor
                     <Sparkles className="h-4 w-4" />
                   </span>
                   <div>
-                    <p className="text-xs font-bold text-ink">Jaipur Craft Studio</p>
-                    <p className="text-[11px] text-ink-muted">Handcrafted with Pride Since 2018</p>
+                    <p className="text-xs font-bold text-ink">{t('home.studioName', { defaultValue: 'Jaipur Craft Studio' })}</p>
+                    <p className="text-xs text-ink-muted">{t('home.studioSince', { defaultValue: 'Handcrafted with Pride Since 2018' })}</p>
                   </div>
                 </div>
               </div>
@@ -435,7 +453,7 @@ function MakerHeritageStory({ story }: { story?: StorefrontHomepageContent['stor
               <Sparkles className="h-3.5 w-3.5 text-brand-700" />
               {t('home.storyEyebrow', { defaultValue: 'The Art of Slow Living' })}
             </span>
-            <h2 className="mt-4 font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
+            <h2 className="mt-4 font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
               {title || t('home.storyTitle', { defaultValue: 'Crafted with Patience, Intention, and Soul.' })}
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-ink-soft sm:text-base">
@@ -483,65 +501,6 @@ function MakerHeritageStory({ story }: { story?: StorefrontHomepageContent['stor
   );
 }
 
-/** Value Proposition & Authenticity Cards */
-function ValuesSection() {
-  const { t } = useTranslation();
-
-  const values = [
-    {
-      icon: Sparkles,
-      title: t('home.val1Title', { defaultValue: 'Handmade in Small Batches' }),
-      desc: t('home.val1Desc', { defaultValue: 'Every piece carries the unique touch and fingerprint of its maker.' }),
-    },
-    {
-      icon: Leaf,
-      title: t('home.val2Title', { defaultValue: '100% Plastic-Free' }),
-      desc: t('home.val2Desc', { defaultValue: 'Recyclable cardboard, paper tape and natural cotton drawstring pouches.' }),
-    },
-    {
-      icon: Truck,
-      title: t('home.val3Title', { defaultValue: 'Tracked Worldwide Delivery' }),
-      desc: t('home.val3Desc', { defaultValue: 'Insured and carbon-neutral shipping straight to your doorstep.' }),
-    },
-    {
-      icon: RotateCcw,
-      title: t('home.val4Title', { defaultValue: '30-Day Easy Exchanges' }),
-      desc: t('home.val4Desc', { defaultValue: 'Shop with complete peace of mind. Easy returns and size exchanges.' }),
-    },
-  ];
-
-  return (
-    <section className="container-site mt-16 sm:mt-24" aria-label="Our Values">
-      <div className="text-center">
-        <span className="text-xs font-semibold uppercase tracking-widest text-brand-700">
-          {t('home.valuesEyebrow', { defaultValue: 'Why Choose Us' })}
-        </span>
-        <h2 className="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-          {t('home.valuesTitle', { defaultValue: 'Conscious Craft, Ethical Living' })}
-        </h2>
-      </div>
-
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-        {values.map((v, i) => {
-          const Icon = v.icon;
-          return (
-            <div
-              key={i}
-              className="group flex flex-col rounded-2xl border border-sand-200 bg-white p-6 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-brand-300 hover:shadow-md"
-            >
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-sand-100 text-brand-700 transition-colors group-hover:bg-brand-50 group-hover:text-brand-800">
-                <Icon className="h-6 w-6" aria-hidden />
-              </span>
-              <h3 className="mt-4 font-serif text-base font-semibold text-ink sm:text-lg">{v.title}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-ink-muted sm:text-sm">{v.desc}</p>
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
 /** Studio Visual Photography & Instagram Gallery */
 function StudioVisualGallery() {
   const { t } = useTranslation();
@@ -575,13 +534,13 @@ function StudioVisualGallery() {
   ];
 
   return (
-    <section className="container-site mt-16 sm:mt-24" aria-label="Studio Community Gallery">
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-3">
+    <section className={`container-site ${SECTION_GAP}`} aria-label="Studio Community Gallery">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-sand-200 pb-3">
         <div>
           <span className="text-xs font-semibold uppercase tracking-widest text-brand-700">
             {t('home.galleryHandle', { defaultValue: '@dignityartedge' })}
           </span>
-          <h2 className="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
+          <h2 className="mt-1 font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             {t('home.galleryTitle', { defaultValue: 'Moments from the Studio' })}
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
@@ -589,7 +548,7 @@ function StudioVisualGallery() {
           </p>
         </div>
         <a
-          href="https://instagram.com"
+          href="https://instagram.com/dignityartedge"
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-2 rounded-full border border-sand-300 bg-white px-4 py-2 text-xs font-semibold text-ink shadow-xs transition hover:border-brand-600 hover:text-brand-700"
@@ -599,9 +558,9 @@ function StudioVisualGallery() {
         </a>
       </div>
 
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4">
         {photos.map((item, idx) => (
-          <div
+          <li
             key={idx}
             className="group relative aspect-square overflow-hidden rounded-2xl bg-sand-200 shadow-xs"
           >
@@ -613,11 +572,11 @@ function StudioVisualGallery() {
             />
             <div className="absolute inset-0 bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100 flex flex-col items-center justify-center p-3 text-center text-white">
               <Instagram className="h-6 w-6 text-white mb-1.5" />
-              <p className="font-serif text-xs font-bold">{item.title}</p>
+              <p className="font-serif text-xs font-bold">{t(`home.galleryItem${idx + 1}`, { defaultValue: item.title })}</p>
             </div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -700,7 +659,6 @@ export default function HomePage() {
     if (!slide.image) continue;
     slides.push({
       image: slide.image,
-      badge: t('home.heroBadge', { defaultValue: '⭐ 4.9/5 Rating from 1,200+ Happy Shoppers' }),
       title: loc(slide.title) || undefined,
       subtitle: loc(slide.subtitle) || undefined,
       ctaLabel: loc(slide.ctaLabel) || t('home.heroCta', { defaultValue: 'Shop Now' }),
@@ -740,25 +698,17 @@ export default function HomePage() {
       {/* 6. Maker's Heritage Story & Jaipur Studio Narrative */}
       <MakerHeritageStory story={live?.story} />
 
-      {/* 7. Artisan Value Proposition & Why Choose Us (4 Elevated Cards) */}
-      <ValuesSection />
-
       {/* 8. Item Groups (if configured in Admin) */}
       <ItemGroupSections />
 
       {/* 9. Verified Customer Reviews & Testimonials Carousel */}
-      <div className="container-site mt-16 sm:mt-24">
-        <div className="mb-6 text-center">
-          <span className="text-xs font-semibold uppercase tracking-widest text-brand-700">
-            {t('home.reviewsEyebrow', { defaultValue: 'Patron Love' })}
-          </span>
-          <h2 className="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-            {t('home.reviewsTitle', { defaultValue: 'Loved by Conscious Homes Worldwide' })}
-          </h2>
-          <p className="mt-1 text-sm text-ink-muted">
-            {t('home.reviewsSubtitle', { defaultValue: 'Verified reviews from real collectors across 40+ countries' })}
-          </p>
-        </div>
+      <div className={`container-site ${SECTION_GAP}`}>
+        <SectionHeader
+          align="center"
+          eyebrow={t('home.reviewsEyebrow', { defaultValue: 'Patron Love' })}
+          title={t('home.reviewsTitle', { defaultValue: 'Loved by Conscious Homes Worldwide' })}
+          subtitle={t('home.reviewsSubtitle', { defaultValue: 'Verified reviews from real collectors across 40+ countries' })}
+        />
         <StoreReviews />
       </div>
 

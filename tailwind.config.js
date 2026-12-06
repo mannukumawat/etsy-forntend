@@ -12,10 +12,12 @@ export default {
           300: '#E8DED1',
         },
         sand: {
+          50: '#FAF6F0',
           100: '#F2EAE0',
           200: '#E8DED1',
           300: '#D5C8B5',
           400: '#BFAE96',
+          900: '#2A231C',
         },
         ink: {
           DEFAULT: '#302820',
@@ -47,6 +49,7 @@ export default {
         sans: ['"Inter Variable"', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
       boxShadow: {
+        xs: '0 1px 2px rgba(43, 39, 36, 0.05)',
         card: '0 1px 2px rgba(43, 39, 36, 0.04), 0 2px 8px rgba(43, 39, 36, 0.05)',
         lift: '0 4px 20px rgba(43, 39, 36, 0.10)',
         drawer: '0 0 40px rgba(43, 39, 36, 0.18)',

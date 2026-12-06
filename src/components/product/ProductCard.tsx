@@ -72,9 +72,9 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
       </Link>
 
       <div className={`flex flex-1 flex-col px-3 pt-3 min-[390px]:px-3.5 md:pb-3.5 ${canQuickAdd ? 'pb-14' : 'pb-3.5'}`}>
-        {category && <p className="truncate text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-muted">{loc(category.name)}</p>}
+        {category && <p className="truncate text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted">{loc(category.name)}</p>}
         <Link to={href} className="mt-1 rounded">
-          <h3 className="line-clamp-2 font-sans text-[14px] font-medium leading-snug text-ink transition-colors group-hover:text-brand-700">{loc(product.name)}</h3>
+          <h3 className="line-clamp-2 font-sans text-[15px] font-medium md:text-[14px] leading-snug text-ink transition-colors group-hover:text-brand-700">{loc(product.name)}</h3>
         </Link>
         <div className="mt-auto pt-3">
           <VariantPrice variants={product.variants} size="sm" />
@@ -98,7 +98,7 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
           onClick={() => addToCart(product, quickVariant, 1, { openDrawer: false })}
           aria-label={t('product.addToCart')}
           title={t('product.addToCart')}
-          className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white shadow-lift transition active:scale-95 md:opacity-0 md:group-hover:opacity-100"
+          className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white shadow-lift transition active:scale-95 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-700 focus-visible:ring-offset-2 md:opacity-0 md:group-hover:opacity-100"
         >
           <ShoppingBag className="h-[18px] w-[18px]" aria-hidden />
         </button>

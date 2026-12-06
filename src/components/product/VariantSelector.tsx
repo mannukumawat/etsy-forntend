@@ -15,10 +15,7 @@ interface VariantSelectorProps {
   idPrefix?: string;
 }
 
-/** Above this many values a button option becomes a dropdown, so long size lists stay compact. */
-const DROPDOWN_AFTER = 6;
-
-/** Native radio groups (arrow-key accessible) styled as swatches or buttons. */
+/** Every option (preset or custom) renders as a native dropdown. */
 export function VariantSelector({ product, selection, onChange, missing = [], idPrefix = 'opt' }: VariantSelectorProps) {
   const { t } = useTranslation();
   const loc = useLocalized();
@@ -38,8 +35,7 @@ export function VariantSelector({ product, selection, onChange, missing = [], id
                 {selected ? loc(selected.label) : t('product.selectOption', { option: optionName.toLowerCase() })}
               </span>
             </legend>
-            {option.type !== 'swatch' && option.values.length > DROPDOWN_AFTER ? (
-              <div className="relative">
+            <div className="relative">
                 <label htmlFor={`${idPrefix}-${option.id}-select`} className="sr-only">
                   {optionName}
                 </label>
@@ -67,57 +63,7 @@ export function VariantSelector({ product, selection, onChange, missing = [], id
                   })}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-muted" aria-hidden />
-              </div>
-            ) : (
-            <div className="flex flex-wrap gap-2.5">
-              {option.values.map((value) => {
-                const inStock = isValueInStock(product, selection, option.id, value.id);
-                const label = loc(value.label);
-                const checked = selection[option.id] === value.id;
-                return (
-                  <label key={value.id} className="relative cursor-pointer" title={inStock ? label : t('product.soldOutValue', { value: label })}>
-                    <input
-                      type="radio"
-                      name={`${idPrefix}-${option.id}`}
-                      value={value.id}
-                      checked={checked}
-                      onChange={() => onChange(option.id, value.id)}
-                      className="peer sr-only"
-                    />
-                    {option.type === 'swatch' ? (
-                      <>
-                        <span
-                          aria-hidden
-                          className={cn(
-                            'relative block h-10 w-10 overflow-hidden rounded-full border-[3px] border-white ring-1 ring-sand-300 transition-shadow',
-                            'peer-checked:ring-2 peer-checked:ring-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600',
-                            !inStock && 'opacity-60',
-                          )}
-                          style={{ background: value.swatch }}
-                        >
-                          {!inStock && <span className="absolute left-1/2 top-[-4px] h-[48px] w-[2px] -translate-x-1/2 rotate-45 bg-ink/70" />}
-                        </span>
-                        <span className="sr-only">{inStock ? label : t('product.soldOutValue', { value: label })}</span>
-                      </>
-                    ) : (
-                      <span
-                        className={cn(
-                          'inline-flex h-10 min-w-[3rem] items-center justify-center rounded-lg border px-3.5 text-sm font-medium transition-colors',
-                          'border-sand-300 bg-white text-ink hover:border-ink',
-                          'peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white',
-                          'peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand-600',
-                          !inStock && 'text-ink-faint line-through decoration-ink-faint',
-                        )}
-                      >
-                        {label}
-                        {!inStock && <span className="sr-only"> ({t('common.soldOut')})</span>}
-                      </span>
-                    )}
-                  </label>
-                );
-              })}
             </div>
-            )}
             {isMissing && <FieldError id={errorId} message={t('product.chooseOption', { option: optionName.toLowerCase() })} />}
           </fieldset>
         );

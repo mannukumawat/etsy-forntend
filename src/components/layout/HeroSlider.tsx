@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, Sparkles } from 'lucide-react';
 import { ButtonLink } from '@/components/ui/Button';
 import { cn } from '@/utils/cn';
 
@@ -33,6 +33,10 @@ export function HeroSlider({ slides, autoplayMs = 5000, compact = false, linkWho
   const [prev3d, setPrev3d] = useState<number | null>(null);
   const [dir, setDir] = useState<'next' | 'prev'>('next');
   const [paused, setPaused] = useState(false);
+  const [userPaused, setUserPaused] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  );
+  const autoplaying = !paused && !userPaused && slides.length > 1;
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number | null>(null);
@@ -52,10 +56,10 @@ export function HeroSlider({ slides, autoplayMs = 5000, compact = false, linkWho
   const goNext = useCallback(() => go(current + 1, 'next'), [current, go]);
 
   useEffect(() => {
-    if (paused || slides.length < 2) return;
+    if (!autoplaying) return;
     timerRef.current = setTimeout(() => go(current + 1, 'next'), autoplayMs);
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-  }, [current, paused, autoplayMs, go, slides.length]);
+  }, [current, autoplaying, autoplayMs, go]);
 
   useEffect(() => {
     const el = trackRef.current;
@@ -111,6 +115,13 @@ export function HeroSlider({ slides, autoplayMs = 5000, compact = false, linkWho
         .slide-exit-prev  { animation: slide3d-exit-prev  0.65s cubic-bezier(0.55,0,1,0.45) forwards; }
         .hero-text-in     { animation: hero-text-in 0.6s 0.25s cubic-bezier(0.25,0.46,0.45,0.94) both; }
         .hero-text-in-delay { animation: hero-text-in 0.6s 0.4s cubic-bezier(0.25,0.46,0.45,0.94) both; }
+        @keyframes slide-fade-in  { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slide-fade-out { from { opacity: 1; } to { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) {
+          .slide-enter-next, .slide-enter-prev { animation: slide-fade-in 0.2s linear forwards; }
+          .slide-exit-next, .slide-exit-prev { animation: slide-fade-out 0.2s linear forwards; }
+          .hero-text-in, .hero-text-in-delay, .hero-text-in-btn { animation: none; }
+        }
         .hero-text-in-btn   { animation: hero-text-in 0.6s 0.55s cubic-bezier(0.25,0.46,0.45,0.94) both; }
       `}</style>
 
@@ -120,6 +131,7 @@ export function HeroSlider({ slides, autoplayMs = 5000, compact = false, linkWho
         style={{ perspective: '1200px' }}
         aria-roledescription="carousel"
         aria-label="Featured banners"
+        aria-live={autoplaying ? 'off' : 'polite'}
         tabIndex={0}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
@@ -225,24 +237,39 @@ export function HeroSlider({ slides, autoplayMs = 5000, compact = false, linkWho
         )}
 
         {slides.length > 1 && (
-          <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 gap-2" role="tablist" aria-label={t('a11y.slideIndicators')}>
+          <div className="absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center">
+            <div className="flex items-center gap-0.5" role="tablist" aria-label={t('a11y.slideIndicators')}>
             {slides.map((_, i) => (
               <button
                 key={i}
+                type="button"
                 role="tab"
                 aria-selected={i === current}
                 aria-label={t('a11y.goToSlide', { index: i + 1 })}
                 onClick={() => go(i, i > current ? 'next' : 'prev')}
-                className={cn(
-                  'h-1.5 rounded-full transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white',
-                  i === current ? 'w-7 bg-white' : 'w-1.5 bg-white/40 hover:bg-white/70',
-                )}
-              />
+                className="group flex h-6 min-w-6 items-center justify-center focus-visible:outline-none"
+              >
+                <span
+                  className={cn(
+                    'block h-1.5 rounded-full transition-all duration-300 group-focus-visible:ring-2 group-focus-visible:ring-white group-focus-visible:ring-offset-1 group-focus-visible:ring-offset-black/40',
+                    i === current ? 'w-7 bg-white' : 'w-1.5 bg-white/50 group-hover:bg-white/80',
+                  )}
+                />
+              </button>
             ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setUserPaused((v) => !v)}
+              aria-label={userPaused ? t('a11y.playSlideshow', { defaultValue: 'Start slideshow' }) : t('a11y.pauseSlideshow', { defaultValue: 'Pause slideshow' })}
+              className="ml-2 flex h-6 w-6 items-center justify-center rounded-full bg-white/25 text-white backdrop-blur transition hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              {userPaused ? <Play className="h-3 w-3" aria-hidden /> : <Pause className="h-3 w-3" aria-hidden />}
+            </button>
           </div>
         )}
 
-        {slides.length > 1 && !paused && (
+        {autoplaying && (
           <div
             key={`${current}-progress`}
             className="absolute bottom-0 left-0 z-20 h-0.5 bg-white/60"

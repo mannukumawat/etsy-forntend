@@ -12,6 +12,7 @@ import { useLocalized } from '@/hooks/useLocale';
 import { contentService } from '@/services/contentService';
 import { productService } from '@/services/productService';
 import type { Product } from '@/types';
+import { categoryScope, topLevelCategories } from '@/utils/categories';
 import type { StorefrontHomepageContent } from '@/api/types';
 
 const SECTION_GAP = 'mt-14 sm:mt-20';
@@ -180,7 +181,10 @@ function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
 /** Interactive Tabbed Showcase ("The Artisan Collection") */
 function InteractiveTabbedShowcase() {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState<'bestsellers' | 'newArrivals' | 'jewellery' | 'ceramics' | 'bags'>('bestsellers');
+  const loc = useLocalized();
+  // Tabs: Bestsellers, Fresh Arrivals + the store's 3 biggest top-level categories (real data, not demo slugs).
+  const [activeTab, setActiveTab] = useState<string>('bestsellers');
+  const { data: catCounts } = useAsync('catalog:categories:counts', () => productService.getCategoriesWithCounts());
 
   const { data: collections, isLoading: loadingCollections } = useAsync('catalog:collections:home', () =>
     productService.getCollections(),
@@ -192,12 +196,15 @@ function InteractiveTabbedShowcase() {
 
   const isLoading = loadingCollections || loadingAll;
 
-  const tabs: Array<{ id: typeof activeTab; label: string; icon: typeof Sparkles }> = [
+  const topCats = topLevelCategories(catCounts ?? [])
+    .filter((c) => c.count > 0)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 3);
+  const catIcons = [Heart, Leaf, ShieldCheck];
+  const tabs: Array<{ id: string; label: string; icon: typeof Sparkles }> = [
     { id: 'bestsellers', label: t('home.tabBestsellers', { defaultValue: 'Bestsellers' }), icon: Flame },
     { id: 'newArrivals', label: t('home.tabNew', { defaultValue: 'Fresh Arrivals' }), icon: Sparkles },
-    { id: 'jewellery', label: t('home.tabJewellery', { defaultValue: 'Jewellery' }), icon: Heart },
-    { id: 'ceramics', label: t('home.tabCeramics', { defaultValue: 'Ceramics' }), icon: Leaf },
-    { id: 'bags', label: t('home.tabBags', { defaultValue: 'Artisan Bags' }), icon: ShieldCheck },
+    ...topCats.map((c, i) => ({ id: c.id, label: loc(c.name), icon: catIcons[i] ?? Heart })),
   ];
 
   let displayProducts: Product[] = [];
@@ -211,7 +218,9 @@ function InteractiveTabbedShowcase() {
       displayProducts = (collections?.newArrivals?.length ? collections.newArrivals : allProducts.filter((p) => p.isNew)).slice(0, 8);
       tabHref = '/new-in';
     } else {
-      displayProducts = allProducts.filter((p) => p.categoryId === activeTab).slice(0, 8);
+      // A parent category also shows its sub-categories' products.
+      const scope = new Set(categoryScope(catCounts ?? [], activeTab));
+      displayProducts = allProducts.filter((p) => p.categoryId && scope.has(p.categoryId)).slice(0, 8);
       tabHref = `/category/${activeTab}`;
     }
   }

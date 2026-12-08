@@ -55,7 +55,7 @@ export function ShopBrowser() {
 
   return (
     <section className="container-site border-t border-sand-200 py-10 sm:py-14" aria-label={t('home.shopBrowser', { defaultValue: 'Browse the shop' })}>
-      <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+      <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10">
         {/* Category list (desktop) / chips (mobile) */}
         <nav aria-label={t('home.categories', { defaultValue: 'Categories' })} className="md:sticky md:top-24 md:self-start">
           <ul className="flex gap-2 overflow-x-auto pb-1 md:block md:space-y-0 md:overflow-visible md:border-r md:border-sand-200 md:pb-0 md:pr-4">
@@ -66,12 +66,12 @@ export function ShopBrowser() {
                   onClick={() => setActive(r.id)}
                   aria-pressed={active === r.id}
                   className={cn(
-                    'flex w-full items-center justify-between gap-4 rounded-full border px-3.5 py-1.5 text-left text-[15px] transition md:rounded-none md:border-0 md:border-l-2 md:px-3 md:py-2.5',
+                    'flex w-full items-center justify-between gap-4 rounded-full border px-3.5 py-1.5 text-left text-[15px] transition md:text-sm md:rounded-none md:border-0 md:border-l-2 md:px-3 md:py-2.5',
                     active === r.id ? 'border-ink bg-ink text-white md:border-l-ink md:bg-transparent md:font-semibold md:text-ink' : 'border-sand-300 text-ink-soft hover:text-ink md:border-l-transparent',
                   )}
                 >
-                  <span className="whitespace-nowrap">{r.label}</span>
-                  <span className={cn('text-xs', active === r.id ? 'md:text-ink-muted' : 'text-ink-muted')}>{r.count}</span>
+                  <span className="whitespace-nowrap md:min-w-0 md:whitespace-normal md:break-words">{r.label}</span>
+                  <span className={cn('shrink-0 text-xs', active === r.id ? 'md:text-ink-muted' : 'text-ink-muted')}>{r.count}</span>
                 </button>
               </li>
             ))}

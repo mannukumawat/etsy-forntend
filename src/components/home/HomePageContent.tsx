@@ -131,7 +131,8 @@ function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
   const items = featuredIds.length
     ? featuredIds.map((id) => available.find((category) => category.id === id)).filter((category): category is NonNullable<typeof category> => !!category).slice(0, 6)
     : available.slice(0, 6);
-  if (!items.length) return null;
+  // Without category photos the circles are just letters and repeat the shop list below — hide them.
+  if (!items.length || !items.some((c) => c.image?.src)) return null;
 
   return (
     <section aria-label={t('home.shopByCategory', { defaultValue: 'Shop by Category' })} className={`container-site ${SECTION_GAP}`}>

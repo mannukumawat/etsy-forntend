@@ -127,9 +127,11 @@ export function ProductCardSkeleton() {
 const GRID = {
   4: 'grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 lg:gap-5 xl:grid-cols-5 2xl:grid-cols-6',
   3: 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5 xl:grid-cols-5 2xl:grid-cols-6',
+  /** Shop-page grid next to a sidebar: never more than 4 across, so cards stay large like Etsy. */
+  shop: 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-6',
 } as const;
 
-export function ProductGrid({ products, eagerCount = 0, columns = 4 }: { products: Product[]; eagerCount?: number; columns?: 3 | 4 }) {
+export function ProductGrid({ products, eagerCount = 0, columns = 4 }: { products: Product[]; eagerCount?: number; columns?: 3 | 4 | 'shop' }) {
   return (
     <ul className={GRID[columns]}>
       {products.map((p, i) => (
@@ -141,7 +143,7 @@ export function ProductGrid({ products, eagerCount = 0, columns = 4 }: { product
   );
 }
 
-export function ProductGridSkeleton({ count = 8, columns = 4 }: { count?: number; columns?: 3 | 4 }) {
+export function ProductGridSkeleton({ count = 8, columns = 4 }: { count?: number; columns?: 3 | 4 | 'shop' }) {
   const { t } = useTranslation();
   return (
     <div role="status" aria-label={t('common.loading')}>

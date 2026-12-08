@@ -54,11 +54,11 @@ export function ShopBrowser() {
   };
 
   return (
-    <section className="container-site py-10 sm:py-14" aria-label={t('home.shopBrowser', { defaultValue: 'Browse the shop' })}>
+    <section className="container-site border-t border-sand-200 py-10 sm:py-14" aria-label={t('home.shopBrowser', { defaultValue: 'Browse the shop' })}>
       <div className="grid gap-6 md:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
         {/* Category list (desktop) / chips (mobile) */}
-        <nav aria-label={t('home.categories', { defaultValue: 'Categories' })}>
-          <ul className="flex gap-2 overflow-x-auto pb-1 md:block md:space-y-0.5 md:overflow-visible md:pb-0">
+        <nav aria-label={t('home.categories', { defaultValue: 'Categories' })} className="md:sticky md:top-24 md:self-start">
+          <ul className="flex gap-2 overflow-x-auto pb-1 md:block md:space-y-0 md:overflow-visible md:border-r md:border-sand-200 md:pb-0 md:pr-4">
             {rows.map((r) => (
               <li key={r.id} className="shrink-0">
                 <button
@@ -66,8 +66,8 @@ export function ShopBrowser() {
                   onClick={() => setActive(r.id)}
                   aria-pressed={active === r.id}
                   className={cn(
-                    'flex w-full items-center justify-between gap-4 rounded-full border px-3.5 py-1.5 text-left text-sm transition md:rounded-lg md:border-0 md:px-3 md:py-2',
-                    active === r.id ? 'border-ink bg-ink text-white md:bg-sand-100 md:font-semibold md:text-ink' : 'border-sand-300 text-ink-soft hover:bg-sand-50',
+                    'flex w-full items-center justify-between gap-4 rounded-full border px-3.5 py-1.5 text-left text-[15px] transition md:rounded-none md:border-0 md:border-l-2 md:px-3 md:py-2.5',
+                    active === r.id ? 'border-ink bg-ink text-white md:border-l-ink md:bg-transparent md:font-semibold md:text-ink' : 'border-sand-300 text-ink-soft hover:text-ink md:border-l-transparent',
                   )}
                 >
                   <span className="whitespace-nowrap">{r.label}</span>
@@ -95,9 +95,9 @@ export function ShopBrowser() {
             </form>
           </div>
           {isLoading && !products ? (
-            <ProductGridSkeleton count={8} columns={4} />
+            <ProductGridSkeleton count={8} columns="shop" />
           ) : items.length ? (
-            <ProductGrid products={items.slice(0, SHOWN)} columns={4} />
+            <ProductGrid products={items.slice(0, SHOWN)} columns="shop" />
           ) : (
             <p className="py-10 text-center text-sm text-ink-muted">{t('home.noItems', { defaultValue: 'No items here yet.' })}</p>
           )}

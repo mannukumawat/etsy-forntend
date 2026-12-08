@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Flame, Heart, Instagram, Leaf, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Instagram, Sparkles } from 'lucide-react';
 import { ProductGrid, ProductGridSkeleton } from '@/components/product/ProductCard';
 import { StoreReviews } from '@/components/product/StoreReviews';
 import { HeroSlider, type HeroSlide } from '@/components/layout/HeroSlider';
@@ -11,8 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocalized } from '@/hooks/useLocale';
 import { contentService } from '@/services/contentService';
 import { productService } from '@/services/productService';
-import type { Product } from '@/types';
-import { categoryScope, topLevelCategories } from '@/utils/categories';
+import { ShopBrowser } from './ShopBrowser';
 import type { StorefrontHomepageContent } from '@/api/types';
 
 const SECTION_GAP = 'mt-14 sm:mt-20';
@@ -179,120 +178,6 @@ function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
 }
 
 /** Interactive Tabbed Showcase ("The Artisan Collection") */
-function InteractiveTabbedShowcase() {
-  const { t } = useTranslation();
-  const loc = useLocalized();
-  // Tabs: Bestsellers, Fresh Arrivals + the store's 3 biggest top-level categories (real data, not demo slugs).
-  const [activeTab, setActiveTab] = useState<string>('bestsellers');
-  const { data: catCounts } = useAsync('catalog:categories:counts', () => productService.getCategoriesWithCounts());
-
-  const { data: collections, isLoading: loadingCollections } = useAsync('catalog:collections:home', () =>
-    productService.getCollections(),
-  );
-
-  const { data: allProducts, isLoading: loadingAll } = useAsync('catalog:products:all', () =>
-    productService.preloadCatalog(),
-  );
-
-  const isLoading = loadingCollections || loadingAll;
-
-  const topCats = topLevelCategories(catCounts ?? [])
-    .filter((c) => c.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 3);
-  const catIcons = [Heart, Leaf, ShieldCheck];
-  const tabs: Array<{ id: string; label: string; icon: typeof Sparkles }> = [
-    { id: 'bestsellers', label: t('home.tabBestsellers', { defaultValue: 'Bestsellers' }), icon: Flame },
-    { id: 'newArrivals', label: t('home.tabNew', { defaultValue: 'Fresh Arrivals' }), icon: Sparkles },
-    ...topCats.map((c, i) => ({ id: c.id, label: loc(c.name), icon: catIcons[i] ?? Heart })),
-  ];
-
-  let displayProducts: Product[] = [];
-  let tabHref = '/shop';
-
-  if (!isLoading && allProducts) {
-    if (activeTab === 'bestsellers') {
-      displayProducts = (collections?.bestsellers?.length ? collections.bestsellers : allProducts.filter((p) => p.isBestseller)).slice(0, 8);
-      tabHref = '/shop?sort=featured';
-    } else if (activeTab === 'newArrivals') {
-      displayProducts = (collections?.newArrivals?.length ? collections.newArrivals : allProducts.filter((p) => p.isNew)).slice(0, 8);
-      tabHref = '/new-in';
-    } else {
-      // A parent category also shows its sub-categories' products.
-      const scope = new Set(categoryScope(catCounts ?? [], activeTab));
-      displayProducts = allProducts.filter((p) => p.categoryId && scope.has(p.categoryId)).slice(0, 8);
-      tabHref = `/category/${activeTab}`;
-    }
-  }
-
-  return (
-    <section className={`container-site ${SECTION_GAP}`} aria-label="Curated Collection Showcase">
-      <div className="flex flex-col items-center text-center">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-sand-300 bg-sand-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-brand-800">
-          <Sparkles className="h-3.5 w-3.5 text-amber-600" />
-          {t('home.curatedCollectionTag', { defaultValue: 'Handpicked Editions' })}
-        </span>
-        <h2 className="mt-3 font-serif text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
-          {t('home.tabSectionTitle', { defaultValue: 'The Artisan Showcase' })}
-        </h2>
-        <p className="mt-2 max-w-xl text-sm text-ink-muted sm:text-base">
-          {t('home.tabSectionSubtitle', {
-            defaultValue: 'Discover small-batch treasures crafted by traditional master artisans.',
-          })}
-        </p>
-
-        {/* Tab Pills Switcher */}
-        <div className="scrollbar-none mt-6 flex max-w-full snap-x gap-2 overflow-x-auto rounded-full bg-sand-100/90 p-1.5 shadow-inner">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-all duration-200 sm:text-sm ${
-                  isActive
-                    ? 'bg-ink text-white shadow-sm ring-1 ring-ink'
-                    : 'text-ink-soft hover:bg-sand-200/80 hover:text-ink'
-                }`}
-              >
-                <Icon className={`h-3.5 w-3.5 ${isActive ? 'text-amber-300' : 'text-ink-muted'}`} />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Grid of Tab Products */}
-      <div className="mt-8">
-        {isLoading ? (
-          <ProductGridSkeleton count={8} columns={4} />
-        ) : displayProducts.length > 0 ? (
-          <ProductGrid products={displayProducts} columns={4} />
-        ) : (
-          <div className="rounded-2xl border border-dashed border-sand-300 py-12 text-center text-sm text-ink-muted">
-            {t('home.noProductsFound', { defaultValue: 'No products in this collection yet.' })}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-8 flex justify-center">
-        <Link
-          to={tabHref}
-          className="inline-flex items-center gap-2 rounded-full border border-sand-300 bg-white px-6 py-2.5 text-xs font-semibold text-ink shadow-xs transition hover:border-brand-600 hover:text-brand-700 sm:text-sm"
-        >
-          {t('home.viewEntireTab', { defaultValue: 'Explore All in This Collection' })}
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-    </section>
-  );
-}
-
-/** Editorial Bento-Grid Magazine-Style Tiles */
 function EditorialBentoGrid() {
   const { t } = useTranslation();
 
@@ -677,7 +562,7 @@ export default function HomePage() {
       {live && <AdminProductSections content={live} />}
 
       {/* 4. Interactive Tabbed Collection Showcase (Instant Switcher) */}
-      <InteractiveTabbedShowcase />
+      <ShopBrowser />
 
       {/* 5. Editorial Bento-Grid Lifestyle Tiles */}
       <EditorialBentoGrid />

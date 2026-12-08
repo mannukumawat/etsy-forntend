@@ -54,6 +54,7 @@ const en = {
     "increaseQty": "Increase quantity",
     "quantityFor": "Quantity for {{name}}",
     "showImage": "Show image {{index}} of {{total}}",
+    "showVideo": "Play video {{index}} of {{total}}",
     "breadcrumb": "Breadcrumb",
     "stars": "{{count}} stars",
     "previousSlide": "Previous slide",
@@ -238,6 +239,7 @@ const en = {
     "showResults_one": "Show {{count}} result",
     "showResults_other": "Show {{count}} results",
     "noResultsTitle": "No products match",
+    "subcategories": "Sub-categories",
     "noResultsBody": "Try removing a filter, checking the spelling or searching for something more general.",
     "noResultsQuery": "Nothing found for \"{{q}}\".",
     "priceChip": "{{min}} – {{max}}",
@@ -250,6 +252,19 @@ const en = {
   },
   "product": {
     "selectOption": "Select {{option}}",
+    "personalisation": {
+      "add": "Add personalisation",
+      "intro": "Tell the seller what you would like. Your answers are saved with your order.",
+      "optional": "optional",
+      "required": "required",
+      "chooseOption": "Select an option",
+      "label": "Personalisation",
+      "errors": {
+        "required": "{{title}} is required.",
+        "tooLong": "{{title}} can have at most {{max}} characters.",
+        "invalidOption": "Choose one of the options for {{title}}."
+      }
+    },
     "chooseOption": "Please choose a {{option}}.",
     "soldOutValue": "{{value}} (sold out)",
     "addToCart": "Add to cart",
@@ -260,6 +275,8 @@ const en = {
     "maxInCart": "You already have the maximum available ({{count}}) in your cart.",
     "partiallyAdded": "Only {{count}} more could be added – that's all we have in stock.",
     "onlyLeft": "Only {{count}} left — order soon",
+    "percentOff": "{{percent}}% off",
+    "saleEndsIn": "Sale ends in {{time}}",
     "inStock": "In stock, ready to ship",
     "variantSoldOut": "This option is currently sold out. Try another option or save it to your wishlist.",
     "allSoldOut": "This piece is sold out. Save it to your wishlist and check back soon.",

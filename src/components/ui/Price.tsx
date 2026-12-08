@@ -2,10 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { useMoney } from '@/hooks/useLocale';
 import type { Minor, ProductVariant } from '@/types';
 import { cn } from '@/utils/cn';
+import { percentOffOf } from '@/utils/sale';
 import { priceRange } from '@/utils/variants';
 
 /** Price for a set of variants (range, sale price + original). Base amounts are converted to the active currency. */
-export function VariantPrice({ variants, size = 'md', className }: { variants: ProductVariant[]; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+export function VariantPrice({ variants, size = 'md', className, showPercent = false }: { variants: ProductVariant[]; size?: 'sm' | 'md' | 'lg'; className?: string; showPercent?: boolean }) {
   const { t } = useTranslation();
   const money = useMoney();
   if (!variants.length) return null;
@@ -25,6 +26,9 @@ export function VariantPrice({ variants, size = 'md', className }: { variants: P
               <span className="sr-only">{t('product.originalPrice')}: </span>
               {money.formatBase(range.compareAt!)}
             </s>
+          )}
+          {onSale && showPercent && percentOffOf(range.compareAt!, range.min) !== undefined && (
+            <span className="text-sm font-medium text-emerald-800">({t('product.percentOff', { percent: percentOffOf(range.compareAt!, range.min) })})</span>
           )}
         </>
       ) : (

@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Facebook, Instagram, Mail, MapPin, Phone, Sparkles, Youtube } from 'lucide-react';
 import { CATEGORIES } from '@/data/categories';
+import { topLevelCategories } from '@/utils/categories';
 import { RATE_SNAPSHOT } from '@/data/currencies';
 import { useLanguage, useLocalized } from '@/hooks/useLocale';
 import { useAsync } from '@/hooks/useAsync';
@@ -78,7 +79,7 @@ export function Footer() {
             <h2 className={heading}>{t('nav.shop')}</h2>
             <ul className="mt-3 space-y-2">
               <li><Link to="/new-in" className={link}>{t('nav.newIn')}</Link></li>
-              {CATEGORIES.slice(0, 8).map((c) => (
+              {topLevelCategories(CATEGORIES).slice(0, 8).map((c) => (
                 <li key={c.slug}>
                   <Link to={`/category/${c.slug}`} className={link}>{loc(c.name)}</Link>
                 </li>

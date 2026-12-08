@@ -6,8 +6,12 @@ export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
 
 export const effectivePrice = (v: Pick<ProductVariant, 'price' | 'salePrice'>): Minor => v.salePrice ?? v.price;
 
+/**
+ * Units available for the product. Stock is ONE shared pool per product (every variant reports the same
+ * number), so this is the pool size, not a sum over variants.
+ */
 export function totalStock(product: Product): number {
-  return product.variants.filter((v) => v.isVisible !== false).reduce((sum, v) => sum + v.stock, 0);
+  return product.variants.filter((v) => v.isVisible !== false).reduce((max, v) => Math.max(max, v.stock), 0);
 }
 
 export function stockStatus(stock: number): StockStatus {

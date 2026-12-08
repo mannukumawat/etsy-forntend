@@ -5,8 +5,10 @@ import { AddressBlock } from '@/components/checkout/AddressBlock';
 import { Button } from '@/components/ui/Button';
 import { useLanguage, useMoney } from '@/hooks/useLocale';
 import { useCheckout, type CheckoutStep } from '@/store/session';
+import { useCartDetails } from '@/hooks/useCartDetails';
 import { deliveryWindow, formatShortDate } from '@/utils/dates';
-import { getShippingQuote } from '@/utils/shipping';
+import { longestProcessing } from '@/utils/processing';
+import { getCartShippingQuote } from '@/utils/shipping';
 
 function Block({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
   const { t } = useTranslation();
@@ -33,10 +35,12 @@ export function ReviewStep({ onEdit, onDone }: ReviewStepProps) {
   const lang = useLanguage();
   const money = useMoney();
   const { details, shippingMethod } = useCheckout();
+  const { lines: cartLines } = useCartDetails();
 
   if (!details) return null;
-  const quote = getShippingQuote(details.country, shippingMethod, money.currency, money.snapshot);
-  const eta = quote ? deliveryWindow(quote.minDays, quote.maxDays) : null;
+  // Cart shipping: lines are grouped by delivery profile and the quotes of the groups are summed (like the server).
+  const quote = getCartShippingQuote(details.country, shippingMethod, money.currency, money.snapshot, cartLines.map((l) => l.product?.shippingProfileId));
+  const eta = quote ? deliveryWindow(quote.minDays, quote.maxDays, new Date(), longestProcessing(cartLines.map((l) => l.product))) : null;
 
   return (
     <div className="space-y-6">

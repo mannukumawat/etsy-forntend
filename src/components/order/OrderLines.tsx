@@ -12,6 +12,7 @@ import { cn } from '@/utils/cn';
 import { CancelItemPanel } from './actions/CancelItemPanel';
 import { ReturnItemPanel } from './actions/ReturnItemPanel';
 import { ExchangeItemPanel } from './actions/ExchangeItemPanel';
+import { personalisationFromOrderLine } from '@/utils/personalisation';
 
 type LineAction = 'cancel' | 'return' | 'returnReplacement' | 'exchange' | 'exchangeReplacement';
 
@@ -68,7 +69,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
   const loc = useLocalized();
   const lang = useLanguage();
   const { t } = useTranslation();
-  const [activeAction, setActiveAction] = useState<{ variantId: string; action: LineAction } | null>(null);
+  const [activeAction, setActiveAction] = useState<{ lineId: string; action: LineAction } | null>(null);
   const [submittedExchanges, setSubmittedExchanges] = useState<Record<string, { qty: number; reference: string }>>({});
 
   const canCancel = order.status === 'placed' || order.status === 'processing';
@@ -78,7 +79,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
   return (
     <ul className="space-y-3">
       {order.lines.map((l) => {
-        const active = activeAction?.variantId === l.variantId ? activeAction.action : null;
+        const active = activeAction?.lineId === l.id ? activeAction.action : null;
         const cancelledQty: number = l.cancelledQty ?? 0;
         const returnedQty: number = l.returnedQty ?? 0;
         const submittedExchange = submittedExchanges[l.id];
@@ -99,6 +100,16 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                   {loc(l.name)}
                 </Link>
                 {l.variantLabel && <p className="text-xs text-ink-muted mt-0.5">{loc(l.variantLabel)}</p>}
+                {(l.personalisation?.length ?? 0) > 0 && (
+                  <dl className="mt-1 space-y-0.5 text-xs text-ink-soft" aria-label={t('product.personalisation.label')}>
+                    {l.personalisation!.map((p, i) => (
+                      <div key={`${p.id}-${i}`} className="flex gap-1">
+                        <dt className="shrink-0 font-medium">{p.title}:</dt>
+                        <dd className="min-w-0 whitespace-pre-wrap break-words">{p.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
                 <p className="text-xs text-ink-muted mt-0.5">
                   {t('order.qty', { count: l.quantity })} · {formatMoney(l.unitPrice, order.currency, lang)}
                 </p>
@@ -169,7 +180,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 <button
                   type="button"
                   onClick={() => {
-                    useCart.getState().addItem(l.productId, l.variantId, l.quantity, getMaxQtyPerLine());
+                    useCart.getState().addItem(l.productId, l.variantId, l.quantity, getMaxQtyPerLine(), personalisationFromOrderLine(l.personalisation));
                     useUi.getState().openCart();
                   }}
                   className="inline-flex items-center gap-1.5 rounded-md border border-brand-600 px-2.5 py-1 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-50"
@@ -185,7 +196,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 {canCancel && (
                   <button
                     type="button"
-                    onClick={() => setActiveAction(active === 'cancel' ? null : { variantId: l.variantId, action: 'cancel' })}
+                    onClick={() => setActiveAction(active === 'cancel' ? null : { lineId: l.id, action: 'cancel' })}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
                       active === 'cancel'
@@ -200,7 +211,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 {canReturn && returnsAllowed && actionableQty > 0 && (
                   <button
                     type="button"
-                    onClick={() => setActiveAction(active === 'return' ? null : { variantId: l.variantId, action: 'return' })}
+                    onClick={() => setActiveAction(active === 'return' ? null : { lineId: l.id, action: 'return' })}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
                       active === 'return'
@@ -215,7 +226,7 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 {canReturn && exchangeAllowed && actionableQty > 0 && (
                   <button
                     type="button"
-                    onClick={() => setActiveAction(active === 'exchange' ? null : { variantId: l.variantId, action: 'exchange' })}
+                    onClick={() => setActiveAction(active === 'exchange' ? null : { lineId: l.id, action: 'exchange' })}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors',
                       active === 'exchange'
@@ -275,11 +286,11 @@ export function OrderLines({ order, reviewLinks = false }: { order: Order; revie
                 </div>
               )}
               <div className="mt-3 border-t border-sand-200 pt-3">
-                <button type="button" onClick={() => setActiveAction(active === 'returnReplacement' ? null : { variantId: l.variantId, action: 'returnReplacement' })}
+                <button type="button" onClick={() => setActiveAction(active === 'returnReplacement' ? null : { lineId: l.id, action: 'returnReplacement' })}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-sand-300 bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink">
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Return replacement
                 </button>
-                <button type="button" onClick={() => setActiveAction(active === 'exchangeReplacement' ? null : { variantId: l.variantId, action: 'exchangeReplacement' })}
+                <button type="button" onClick={() => setActiveAction(active === 'exchangeReplacement' ? null : { lineId: l.id, action: 'exchangeReplacement' })}
                   className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-sand-300 bg-white px-3 py-2 text-xs font-semibold text-ink hover:border-ink">
                   <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden /> Exchange again
                 </button>

@@ -4,6 +4,7 @@ import { Tag, X } from 'lucide-react';
 import { validateCartCoupon } from '@/api';
 import { useCart } from '@/store/cart';
 import { usePreferences } from '@/store/preferences';
+import { toCheckoutLine } from '@/utils/cart';
 import { FieldError } from '../ui/Form';
 
 export function CouponForm() {
@@ -26,7 +27,7 @@ export function CouponForm() {
     }
     let cancelled = false;
     setChecking(true);
-    validateCartCoupon(couponCode, lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })), currency)
+    validateCartCoupon(couponCode, lines.map(toCheckoutLine), currency)
       .then((r) => {
         if (!cancelled) setServerValid(r.valid);
       })
@@ -52,7 +53,7 @@ export function CouponForm() {
     }
     setChecking(true);
     try {
-      const result = await validateCartCoupon(value, lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })), currency);
+      const result = await validateCartCoupon(value, lines.map(toCheckoutLine), currency);
       if (!result.valid) {
         setError(result.error ?? 'cart.couponInvalid');
         setChecking(false);

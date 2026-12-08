@@ -7,6 +7,7 @@ import { useUi } from '@/store/ui';
 import { useWishlist } from '@/store/wishlist';
 import type { ResolvedLine } from '@/utils/cart';
 import { cn } from '@/utils/cn';
+import { cartLineKey, describeLinePersonalisation } from '@/utils/personalisation';
 import { variantLabel } from '@/utils/variants';
 import { Skeleton } from '../ui/Feedback';
 import { QuantityInput } from '../ui/QuantityInput';
@@ -42,13 +43,13 @@ export function CartLineItem({ item, index, compact, onNavigate }: { item: Resol
   const image = variant?.images[0] ?? product?.images[0];
 
   const remove = () => {
-    removeItem(line.productId, line.variantId);
+    removeItem(line.productId, line.variantId, line.personalisation);
     toast(t('cart.removed', { name }), 'info', { label: t('cart.undo'), onClick: () => restoreLine(line, index) });
   };
 
   const moveToWishlist = () => {
     if (!wishlistHas(line.productId)) toggleWishlist(line.productId, line.variantId);
-    removeItem(line.productId, line.variantId);
+    removeItem(line.productId, line.variantId, line.personalisation);
     toast(t('wishlist.savedToWishlist', { defaultValue: 'Moved to wishlist' }), 'success');
   };
 
@@ -60,7 +61,9 @@ export function CartLineItem({ item, index, compact, onNavigate }: { item: Resol
         : issue === 'insufficient'
           ? t('cart.issues.insufficient', { count: item.maxQuantity })
           : null;
-  const issueId = `line-issue-${line.variantId}`;
+  // The same variant can be in the cart several times (different personalisation), so the id must include the answers.
+  const issueId = `line-issue-${cartLineKey(line).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const answers = describeLinePersonalisation(product, line.personalisation);
 
   return (
     <li className={cn('flex gap-4 py-4', !compact && '-mx-4 flex-wrap bg-white px-4 md:mx-0 md:flex-nowrap md:px-0')}>
@@ -78,7 +81,18 @@ export function CartLineItem({ item, index, compact, onNavigate }: { item: Resol
               <span className="font-medium text-ink-muted">{name}</span>
             )}
             {label && <p className="mt-0.5 text-sm text-ink-muted">{loc(label)}</p>}
+            {answers.length > 0 && (
+              <dl className="mt-1 space-y-0.5 text-xs text-ink-soft" aria-label={t('product.personalisation.label')}>
+                {answers.map((a) => (
+                  <div key={a.id} className="flex gap-1">
+                    <dt className="shrink-0 font-medium">{a.title}:</dt>
+                    <dd className="min-w-0 whitespace-pre-wrap break-words">{a.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
             {item.unitBase !== undefined && !compact && <p className="mt-0.5 text-sm text-ink-muted">{t('cart.each', { price: money.format(unit) })}</p>}
+            {item.offer && <p className="mt-1 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-800">{t('offers.applied', { defaultValue: 'Offer applied' })}</p>}
           </div>
           {item.unitBase !== undefined && <p className="shrink-0 font-semibold text-ink">{money.format(unit * line.quantity)}</p>}
         </div>
@@ -93,7 +107,7 @@ export function CartLineItem({ item, index, compact, onNavigate }: { item: Resol
             <QuantityInput
               value={line.quantity}
               max={Math.max(item.maxQuantity, 1)}
-              onChange={(q) => setQuantity(line.productId, line.variantId, q)}
+              onChange={(q) => setQuantity(line.productId, line.variantId, q, line.personalisation)}
               label={t('a11y.quantityFor', { name })}
               hideLabel
               size="sm"

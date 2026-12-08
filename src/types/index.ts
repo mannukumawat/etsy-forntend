@@ -11,6 +11,13 @@ export type Localized = { en: string } & Partial<Record<ContentLanguage, string>
 /** Integer amount in minor units (cents, paise...). Never use floats for money. */
 export type Minor = number;
 
+/** A product video: public URL, optional poster still, and its slot in the combined gallery order. */
+export interface ProductVideo {
+  src: string;
+  poster?: string;
+  position: number;
+}
+
 export interface ProductImage {
   src: string;
   alt: Localized;
@@ -25,6 +32,8 @@ export type CategorySlug = string;
 export interface Category {
   id: CategorySlug;
   slug: CategorySlug;
+  /** Parent category slug; null/undefined for top-level categories (the tree is two levels deep). */
+  parentId?: CategorySlug | null;
   name: Localized;
   description: Localized;
   image: ProductImage;
@@ -122,19 +131,40 @@ export interface Product {
   shortDescription: Localized;
   description: Localized;
   categoryId: CategorySlug;
-  itemGroupId?: string | null;
+  /** Delivery profile id (null = the default profile): delivery estimates use that profile's zones. */
+  shippingProfileId?: string | null;
   navLinkId?: string | null;
   /** Lowest base price across variants (minor units, USD). */
   price: Minor;
   salePrice?: Minor;
+  /** Whole-number % off the list price while a sale (or manual sale price) applies to the cheapest variant. */
+  percentOff?: number;
+  /** ISO time the automatic sale ends (countdown). Only present while an automatic sale sets the price. */
+  saleEndsAt?: string;
+  /** Units left when 0 < stock <= the owner's low-stock threshold (drives "Only N left"). */
+  stockLeft?: number;
   images: ProductImage[];
+  /** Up to 2 product videos (detail endpoint only). `position` = index in the combined photo+video gallery. */
+  videos?: ProductVideo[];
   options: ProductOption[];
   variants: ProductVariant[];
+  /** Buyer-filled custom fields (detail endpoint only). */
+  /** Item details shown on the product page (active attributes only). */
+  attributes?: ProductAttribute[];
+  /** List rows only: `{ attributeId: valueId[] }`, used to filter the catalogue by attributes. */
+  attributeValueIds?: Record<string, string[]>;
+  personalisations?: ProductPersonalisation[];
+  /** Owner opt-ins (detail endpoint): 'notify me when it's back' when sold out / buyer price offers. */
+  allowRestockRequests?: boolean;
+  allowOffers?: boolean;
   materials: Localized;
   care: Localized;
+  /** Derived from the product's return policy. */
   returnsAllowed: boolean;
   exchangeAllowed: boolean;
   returnDays: number;
+  /** Processing time (calendar days) from the product's processing profile, else the store default. */
+  processing?: { kind: 'made_to_order' | 'ready_to_dispatch'; minDays: number; maxDays: number };
   dimensions: ProductDimension[];
   /** Newest few published reviews (detail endpoint only; empty in lists). */
   reviews: Review[];
@@ -151,6 +181,30 @@ export interface Product {
   featuredRank: number;
 }
 
+/** One attribute of a product (Shape: Oval ...), as shown on the product page. */
+export interface ProductAttribute {
+  id: string;
+  name: string;
+  values: Array<{ id: string; label: string }>;
+}
+
+/** A filterable attribute with the values in use and how many products have each (shop facets). */
+export interface AttributeFacet {
+  id: string;
+  name: string;
+  inputType: 'single' | 'multi';
+  values: Array<{ id: string; label: string; count: number }>;
+}
+
+/** Public attribute definition (all values, no counts). */
+export interface AttributeDef {
+  id: string;
+  name: string;
+  inputType: 'single' | 'multi';
+  maxSelect: number | null;
+  values: Array<{ id: string; label: string }>;
+}
+
 export type SortOption = 'featured' | 'price_asc' | 'price_desc' | 'newest';
 export type AvailabilityFilter = 'in_stock' | 'out_of_stock';
 
@@ -164,8 +218,9 @@ export interface ProductQuery {
   minRating?: number;
   availability?: AvailabilityFilter[];
   onSale?: boolean;
-  itemGroupSlug?: string;
   navLinkId?: string;
+  /** `{ attributeId: valueId[] }`: AND across attributes, OR within one. */
+  attributes?: Record<string, string[]>;
   sort?: SortOption;
   page?: number;
   pageSize?: number;
@@ -180,16 +235,32 @@ export interface ProductListResult {
   facets: {
     categories: Record<CategorySlug, number>;
     availability: Record<AvailabilityFilter, number>;
+    attributes?: AttributeFacet[];
   };
 }
 
 // ---------- Cart ----------
+
+/** A custom field the shopper fills in before adding the product to the cart (owner-defined, max 5 per product). */
+export interface ProductPersonalisation {
+  id: string;
+  title: string;
+  type: 'text' | 'list';
+  required: boolean;
+  /** Max characters of a text field. */
+  maxLength: number;
+  instructions?: string;
+  /** Choices of a list field. */
+  options: Array<{ id: string; label: string }>;
+}
 
 export interface CartLine {
   productId: string;
   variantId: string;
   quantity: number;
   addedAt: string;
+  /** Personalisation answers (fieldId -> text / chosen option label). Same variant + different answers = separate lines. */
+  personalisation?: Record<string, string>;
 }
 
 export interface WishlistItem {
@@ -254,6 +325,14 @@ export interface CartTotals {
 export type OrderStatus = 'placed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
 export type PaymentMethodPreview = 'card' | 'upi' | 'wallet';
 
+/** What the shopper entered for one personalisation field, saved on the order line. */
+export interface OrderLinePersonalisation {
+  /** Product field id (lets "buy again" pre-fill the same field). */
+  id: string;
+  title: string;
+  value: string;
+}
+
 export interface OrderLine {
   id: string;
   productId: string;
@@ -265,6 +344,8 @@ export interface OrderLine {
   unitPrice: Minor;
   quantity: number;
   lineTotal: Minor;
+  /** The shopper's personalisation answers (empty when the product had none). */
+  personalisation?: OrderLinePersonalisation[];
   /** Server-side fulfilment counters (present on order-detail responses). */
   cancelledQty?: number;
   returnedQty?: number;

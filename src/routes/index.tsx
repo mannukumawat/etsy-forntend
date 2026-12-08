@@ -31,6 +31,7 @@ const BankUpiPage = lazy(() => import('@/pages/account/BankUpiPage'));
 const MyPaymentsPage = lazy(() => import('@/pages/account/MyPaymentsPage'));
 const WalletPage = lazy(() => import('@/pages/account/WalletPage'));
 const NotificationsPage = lazy(() => import('@/pages/account/NotificationsPage'));
+const OffersPage = lazy(() => import('@/pages/account/OffersPage'));
 const WishlistPage = lazy(() => import('@/pages/WishlistPage'));
 const TrackOrderPage = lazy(() => import('@/pages/TrackOrderPage'));
 const AboutPage = lazy(() => import('@/pages/info/AboutPage'));
@@ -82,6 +83,7 @@ export const router = createBrowserRouter([
           { path: 'payments', element: <MyPaymentsPage /> },
           { path: 'wallet', element: <WalletPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
+          { path: 'offers', element: <OffersPage /> },
         ],
       },
       { path: '/wishlist', element: <WishlistPage /> },

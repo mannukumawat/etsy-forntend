@@ -1,4 +1,4 @@
-import { Suspense, useEffect } from 'react';
+import { Suspense, useEffect, useRef } from 'react';
 import { Outlet, ScrollRestoration, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { CartDrawer } from '@/components/cart/CartDrawer';
@@ -12,6 +12,7 @@ import { invalidateQueries, useAsync } from '@/hooks/useAsync';
 import { useLocalized } from '@/hooks/useLocale';
 import { authService } from '@/services/authService';
 import { contentService } from '@/services/contentService';
+import { usePreferences } from '@/store/preferences';
 import { useAuth } from '@/store/session';
 import { useUi } from '@/store/ui';
 import { refreshSiteSettings } from '@/store/siteSettings';
@@ -41,6 +42,15 @@ export function MainLayout() {
   const toast = useUi((s) => s.toast);
 
   useEffect(() => closeCart(), [pathname, closeCart]);
+
+  // Regional prices follow the buyer's delivery country: when it changes, drop the cached catalogue and refetch.
+  const deliveryCountry = usePreferences((s) => s.deliveryCountry);
+  const firstCountry = useRef(true);
+  useEffect(() => {
+    if (firstCountry.current) { firstCountry.current = false; return; }
+    refreshCatalog();
+    invalidateQueries('catalog:');
+  }, [deliveryCountry]);
 
   useEffect(() => {
     const refresh = () => {

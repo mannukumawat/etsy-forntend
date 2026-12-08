@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, CreditCard, LogOut, MapPin, Package, RotateCcw, User, Wallet } from 'lucide-react';
+import { Bell, CreditCard, HandCoins, LogOut, MapPin, Package, RotateCcw, User, Wallet } from 'lucide-react';
 import { Spinner } from '@/components/ui/Feedback';
 import { authService } from '@/services/authService';
 import { useAuth, useCheckout } from '@/store/session';
@@ -58,6 +58,7 @@ export function AccountLayout() {
     { to: '/account/bank-upi', label: 'Bank & UPI', icon: CreditCard, end: false },
     { to: '/account/payments', label: 'My Payments', icon: CreditCard, end: false },
     { to: '/account/wallet', label: t('nav.wallet', { defaultValue: 'Wallet' }), icon: Wallet, end: false },
+    { to: '/account/offers', label: t('offers.myOffers', { defaultValue: 'My offers' }), icon: HandCoins, end: false },
     { to: '/account/notifications', label: t('nav.notifications', { defaultValue: 'Notifications' }), icon: Bell, end: false },
   ];
 

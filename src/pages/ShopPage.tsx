@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { SearchX, SlidersHorizontal, X } from 'lucide-react';
 import { HeroSlider, type HeroSlide } from '@/components/layout/HeroSlider';
 import { ProductGrid, ProductGridSkeleton } from '@/components/product/ProductCard';
-import { AvailabilityOptions, CategoryOptions, FilterDropdown, FilterPanel, PriceForm } from '@/components/shop/FilterPanel';
+import { AttributeOptions, AvailabilityOptions, CategoryOptions, FilterDropdown, FilterPanel, PriceForm } from '@/components/shop/FilterPanel';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Dialog';
 import { EmptyState, ErrorState } from '@/components/ui/Feedback';
@@ -14,10 +14,12 @@ import { CATEGORIES, CATEGORY_BY_SLUG } from '@/data/categories';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useLanguage, useLocalized } from '@/hooks/useLocale';
-import { fetchItemGroups, fetchNavLinks } from '@/api';
+import { fetchNavLinks } from '@/api';
 import { productService } from '@/services/productService';
 import { usePreferences } from '@/store/preferences';
 import type { AvailabilityFilter, CategorySlug, Product, SortOption } from '@/types';
+import { attributeChipLabel, attributeFilterCount, toggleAttributeValue } from '@/utils/attributes';
+import { categoryTrail, childCategories } from '@/utils/categories';
 import { formatMoney } from '@/utils/money';
 import { activeFilterCount, parseShopState, shopUrl, type ShopState } from '@/utils/shopParams';
 import NotFoundPage from './NotFoundPage';
@@ -44,11 +46,14 @@ export default function ShopPage() {
     return (apiCategories ?? CATEGORIES).find((c: any) => c.slug === slug) ?? CATEGORY_BY_SLUG[slug];
   }, [slug, apiCategories]);
 
-  const { data: itemGroups } = useAsync('nav:item-groups', () => fetchItemGroups());
-  const activeGroup = state.group ? itemGroups?.find((g) => g.slug === state.group) : undefined;
+  // Category tree: a sub-category page shows its parent in the breadcrumb and keeps its siblings as chips.
+  const allCategories = apiCategories ?? CATEGORIES;
+  const trail = categoryTrail(allCategories, slug);
+  const rootCategory = trail[0];
+  const subCategories = rootCategory ? childCategories(allCategories, rootCategory.slug) : [];
   const { data: navLinks } = useAsync('nav-links', () => fetchNavLinks());
   const activeNav = state.nav ? navLinks?.find((l) => l.id === state.nav) : undefined;
-  const contextName = activeGroup?.nameEn ?? (activeNav ? loc(activeNav.label) : undefined);
+  const contextName = activeNav ? loc(activeNav.label) : undefined;
 
   useEffect(() => {
     setLoadedPage(1);
@@ -71,7 +76,7 @@ export default function ShopPage() {
     !state.rating &&
     state.availability.length === 0 &&
     !state.onSale &&
-    !state.group &&
+    !attributeFilterCount(state.attrs) &&
     !state.nav &&
     state.sort === 'featured';
   const { data, isLoading, isError, reload } = useAsync(
@@ -88,7 +93,7 @@ export default function ShopPage() {
             minRating: state.rating,
             availability: state.availability,
             onSale: state.onSale,
-            itemGroupSlug: state.group,
+            attributes: state.attrs,
             navLinkId: state.nav,
             sort: state.sort,
             page: loadedPage,
@@ -166,14 +171,20 @@ export default function ShopPage() {
   if (state.rating) chips.push({ key: 'rating', label: t('shop.ratingChip', { rating: state.rating }), onRemove: () => update({ rating: undefined }) });
   state.availability.forEach((a) => chips.push({ key: a, label: t(a === 'in_stock' ? 'shop.inStock' : 'shop.outOfStock'), onRemove: () => update({ availability: state.availability.filter((x) => x !== a) }) }));
   if (state.onSale) chips.push({ key: 'onSale', label: t('shop.onSale'), onRemove: () => update({ onSale: undefined }) });
+  Object.entries(state.attrs ?? {}).forEach(([attributeId, valueIds]) =>
+    valueIds.forEach((valueId) =>
+      chips.push({ key: `attr-${attributeId}-${valueId}`, label: attributeChipLabel(attributeId, valueId, data?.facets.attributes, undefined), onRemove: () => update({ attrs: toggleAttributeValue(state.attrs ?? {}, attributeId, valueId) }) }),
+    ),
+  );
 
   const clearAll = () =>
-    navigate(shopUrl({ q: '', categories: [], availability: [], group: state.group, nav: state.nav, sort: state.sort, page: 1 }), { preventScrollReset: true });
+    navigate(shopUrl({ q: '', categories: [], availability: [], nav: state.nav, sort: state.sort, page: 1 }), { preventScrollReset: true });
   const filterCount = activeFilterCount(state, true);
 
   const onToggleCategory = (c: CategorySlug) => update({ categories: toggle(state.categories, c) });
   const onPrice = (min?: number, max?: number) => update({ min, max });
   const onToggleAvailability = (a: AvailabilityFilter) => update({ availability: toggle(state.availability, a) });
+  const onToggleAttribute = (attributeId: string, valueId: string) => update({ attrs: toggleAttributeValue(state.attrs ?? {}, attributeId, valueId) });
 
   const panel = (
     <FilterPanel
@@ -183,6 +194,7 @@ export default function ShopPage() {
       onToggleCategory={onToggleCategory}
       onPrice={onPrice}
       onToggleAvailability={onToggleAvailability}
+      onToggleAttribute={onToggleAttribute}
       hideCategory={!!contextName || !!category}
     />
   );
@@ -200,6 +212,8 @@ export default function ShopPage() {
   const crumbs = [
     { label: t('common.home'), to: '/' },
     ...(category ? [{ label: t('nav.categories', { defaultValue: 'Categories' }), to: '/categories' }] : contextName ? [{ label: t('nav.shop'), to: '/shop' }] : []),
+    // Parent category crumb for a sub-category page: Home › Categories › Rugs › Runner.
+    ...(trail.length > 1 ? [{ label: loc(trail[0].name), to: `/category/${trail[0].slug}` }] : []),
     { label: category ? loc(category.name) : (contextName ?? t('nav.shop')) },
   ];
   const description = category ? loc(category.description) : '';
@@ -209,7 +223,7 @@ export default function ShopPage() {
       {contextSlides.length > 0 ? (
         <div className="container-site pt-3">
           <HeroSlider
-            key={state.group ?? state.nav ?? slug}
+            key={state.nav ?? slug}
             slides={contextSlides}
             autoplayMs={4500}
             compact
@@ -254,6 +268,13 @@ export default function ShopPage() {
                 <FilterDropdown label={t('shop.availability')} activeCount={state.availability.length}>
                   <AvailabilityOptions state={state} facets={data?.facets} onToggleAvailability={onToggleAvailability} />
                 </FilterDropdown>
+                {(data?.facets.attributes ?? []).map((facet) => (
+                  <FilterDropdown key={facet.id} label={facet.name} activeCount={state.attrs?.[facet.id]?.length ?? 0}>
+                    <div className="max-h-72 overflow-y-auto">
+                      <AttributeOptions facet={facet} state={state} onToggleAttribute={onToggleAttribute} />
+                    </div>
+                  </FilterDropdown>
+                ))}
                 <span className="mx-1 h-6 w-px bg-sand-200" aria-hidden />
               </div>
               <SelectField
@@ -271,6 +292,26 @@ export default function ShopPage() {
               </SelectField>
             </div>
           </div>
+
+          {slug && rootCategory && subCategories.length > 0 && (
+            <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label={t('shop.subcategories')}>
+              {[{ slug: rootCategory.slug, label: t('hub.allIn', { name: loc(rootCategory.name) }), count: data?.facets.categories[rootCategory.slug] }, ...subCategories.map((c) => ({ slug: c.slug, label: loc(c.name), count: data?.facets.categories[c.slug] }))].map((chip) => {
+                const selected = chip.slug === slug;
+                return (
+                  <button
+                    key={chip.slug}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => update({ categories: [chip.slug] })}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${selected ? 'border-ink bg-ink text-white' : 'border-sand-300 bg-white text-ink hover:border-ink'}`}
+                  >
+                    {chip.label}
+                    {chip.count !== undefined && <span className={`text-xs ${selected ? 'text-white/80' : 'text-ink-muted'}`}>{chip.count}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {chips.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-2" aria-label={t('shop.activeFilters')} role="group">

@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import type { Localized, Product } from "@/types";
+import { buyerCountry } from "./products";
 
 export interface PublicCollectionCircle {
   label: Localized;
@@ -24,7 +25,7 @@ export interface PublicCollection {
 }
 
 export function fetchCollection(slug: string, signal?: AbortSignal): Promise<PublicCollection> {
-  return apiClient.get<PublicCollection>(`/api/collections/${encodeURIComponent(slug)}`, { signal });
+  return apiClient.get<PublicCollection>(`/api/collections/${encodeURIComponent(slug)}`, { query: { country: buyerCountry() }, signal });
 }
 
 export interface CollectionSummary {

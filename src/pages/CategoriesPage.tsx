@@ -9,6 +9,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useLocalized } from '@/hooks/useLocale';
 import { productService } from '@/services/productService';
 import { usePreferences } from '@/store/preferences';
+import { categoryScope } from '@/utils/categories';
 
 export default function CategoriesPage() {
   const { t } = useTranslation();
@@ -29,10 +30,12 @@ export default function CategoriesPage() {
   );
 
   const allProducts = allProductsData?.items ?? [];
+  // A top-level category's products include those of its sub-categories.
+  const scopeOf = (slug: string) => new Set(categoryScope(categoriesWithCounts ?? [], slug));
 
   // Filter out internal '__on_sale__' item if present in getCategoriesWithCounts
   const cleanCategories = useMemo(() => {
-    return (categoriesWithCounts ?? []).filter((c) => c.slug !== '__on_sale__');
+    return (categoriesWithCounts ?? []).filter((c) => c.slug !== '__on_sale__' && !c.parentId);
   }, [categoriesWithCounts]);
 
   const filteredCategories = useMemo(() => {
@@ -124,7 +127,7 @@ export default function CategoriesPage() {
         ) : (
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">
             {filteredCategories.map((category) => {
-              const categoryProducts = allProducts.filter((p) => p.categoryId === category.id || p.categoryId === category.slug);
+              const categoryProducts = allProducts.filter((p) => scopeOf(category.slug).has(p.categoryId));
               const previewProducts = categoryProducts.slice(0, 3);
               const coverImage = category.image?.src || categoryProducts[0]?.images[0]?.src || '/placeholder.jpg';
               const productCount = category.count ?? categoryProducts.length;

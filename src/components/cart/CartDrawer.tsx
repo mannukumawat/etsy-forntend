@@ -8,6 +8,7 @@ import { ButtonLink } from '../ui/Button';
 import { Drawer } from '../ui/Dialog';
 import { EmptyState, ErrorState, Notice } from '../ui/Feedback';
 import { CartLineItem } from './CartLineItem';
+import { cartLineKey } from '@/utils/personalisation';
 
 export function CartDrawer() {
   const { t } = useTranslation();
@@ -62,7 +63,7 @@ export function CartDrawer() {
       ) : (
         <ul className="divide-y divide-sand-200">
           {lines.map((item, i) => (
-            <CartLineItem key={`${item.line.productId}-${item.line.variantId}`} item={item} index={i} compact onNavigate={close} />
+            <CartLineItem key={cartLineKey(item.line)} item={item} index={i} compact onNavigate={close} />
           ))}
         </ul>
       )}

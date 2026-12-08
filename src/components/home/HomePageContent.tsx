@@ -12,7 +12,6 @@ import { useLocalized } from '@/hooks/useLocale';
 import { contentService } from '@/services/contentService';
 import { productService } from '@/services/productService';
 import type { Product } from '@/types';
-import type { PublicItemGroup } from '@/api/itemGroups';
 import type { StorefrontHomepageContent } from '@/api/types';
 
 const SECTION_GAP = 'mt-14 sm:mt-20';
@@ -128,7 +127,7 @@ function CategoryBubbles({ featuredIds = [] }: { featuredIds?: string[] }) {
   }
 
   // Filter out any virtual categories and take top 6
-  const available = (categoriesWithCounts ?? []).filter((c) => c.slug !== '__on_sale__');
+  const available = (categoriesWithCounts ?? []).filter((c) => c.slug !== '__on_sale__' && !c.parentId);
   const items = featuredIds.length
     ? featuredIds.map((id) => available.find((category) => category.id === id)).filter((category): category is NonNullable<typeof category> => !!category).slice(0, 6)
     : available.slice(0, 6);
@@ -581,27 +580,6 @@ function StudioVisualGallery() {
   );
 }
 
-function ItemGroupSection({ group }: { group: PublicItemGroup & { products: Product[] } }) {
-  const { t } = useTranslation();
-  return (
-    <Section title={group.nameEn} link={{ to: `/shop?group=${group.slug}`, label: t('common.viewAll', { defaultValue: 'View all' }) }}>
-      <ProductGrid products={group.products} />
-    </Section>
-  );
-}
-
-function ItemGroupSections() {
-  const { data: groups } = useAsync('catalog:item-groups:v3', () => productService.getItemGroupsWithProducts(5));
-  if (!groups?.length) return null;
-  return (
-    <>
-      {groups.map((group) => (
-        <ItemGroupSection key={group.id} group={group} />
-      ))}
-    </>
-  );
-}
-
 function AdminProductSections({ content }: { content: NonNullable<Awaited<ReturnType<typeof contentService.getHomepage>>['content']> }) {
   const { t } = useTranslation();
   const rows = [
@@ -698,8 +676,6 @@ export default function HomePage() {
       {/* 6. Maker's Heritage Story & Jaipur Studio Narrative */}
       <MakerHeritageStory story={live?.story} />
 
-      {/* 8. Item Groups (if configured in Admin) */}
-      <ItemGroupSections />
 
       {/* 9. Verified Customer Reviews & Testimonials Carousel */}
       <div className={`container-site ${SECTION_GAP}`}>

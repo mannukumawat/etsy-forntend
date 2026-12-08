@@ -5,11 +5,12 @@ import { useLanguage, useMoney } from '@/hooks/useLocale';
 import { usePreferences } from '@/store/preferences';
 import { useSiteSettings } from '@/store/siteSettings';
 import { deliveryWindow, formatShortDate } from '@/utils/dates';
+import type { ProcessingDays } from '@/utils/processing';
 import { getShippingQuotes } from '@/utils/shipping';
 import { SelectField } from '../ui/Form';
 
 /** Illustrative delivery estimate for the customer's chosen destination. */
-export function DeliveryEstimate() {
+export function DeliveryEstimate({ processing, profileId }: { processing?: ProcessingDays; /** The product's delivery profile (null/undefined = default profile). */ profileId?: string | null }) {
   const { t } = useTranslation();
   const lang = useLanguage();
   const money = useMoney();
@@ -19,10 +20,11 @@ export function DeliveryEstimate() {
   const filteredList = backendRegions.length > 0 ? list.filter((c) => regionCodes.has(c.code)) : list;
   const country = usePreferences((s) => s.deliveryCountry);
   const setCountry = usePreferences((s) => s.setDeliveryCountry);
-  const quotes = getShippingQuotes(country, money.currency, money.snapshot);
+  const quotes = getShippingQuotes(country, money.currency, money.snapshot, profileId);
   const standard = quotes?.find((q) => q.id === 'standard');
   const express = quotes?.find((q) => q.id === 'express');
-  const eta = standard ? deliveryWindow(standard.minDays, standard.maxDays) : null;
+  // The product's processing profile replaces the default 1-2 day handling time.
+  const eta = standard ? deliveryWindow(standard.minDays, standard.maxDays, new Date(), processing) : null;
 
   return (
     <section aria-labelledby="delivery-heading" className="rounded-xl border border-sand-200 bg-white p-4">

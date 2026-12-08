@@ -6,6 +6,8 @@ import { useLocalized } from '@/hooks/useLocale';
 import { useAddToCart } from '@/hooks/useAddToCart';
 import type { Product } from '@/types';
 import { productService } from '@/services/productService';
+import { LOW_STOCK_THRESHOLD } from '@/config/store';
+import { onlyLeftCount } from '@/utils/sale';
 import { stockStatus, totalStock } from '@/utils/variants';
 import { Badge, Skeleton } from '../ui/Feedback';
 import { VariantPrice } from '../ui/Price';
@@ -17,6 +19,7 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
   const { t } = useTranslation();
   const loc = useLocalized();
   const status = stockStatus(totalStock(product));
+  const onlyLeft = onlyLeftCount(product, totalStock(product), LOW_STOCK_THRESHOLD);
   const onSale = product.variants.some((v) => v.salePrice !== undefined);
   const swatchOption = product.options.find((o) => o.type === 'swatch');
   const category = CATEGORY_BY_SLUG[product.categoryId];
@@ -65,7 +68,7 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
           )}
           <div className="absolute left-3 top-3 flex flex-col items-start gap-1.5">
             {status === 'out_of_stock' && <Badge tone="muted">{t('common.soldOut')}</Badge>}
-            {status !== 'out_of_stock' && onSale && <Badge tone="sale">{t('common.sale')}</Badge>}
+            {status !== 'out_of_stock' && onSale && <Badge tone="sale">{product.percentOff ? t('product.percentOff', { percent: product.percentOff }) : t('common.sale')}</Badge>}
             {product.isNew && <Badge tone="new">{t('common.new')}</Badge>}
           </div>
         </div>
@@ -87,7 +90,7 @@ export function ProductCard({ product, eager = false }: { product: Product; eage
               ))}
             </div>
           )}
-          {status === 'low_stock' && <p className="mt-1 text-xs font-medium text-amber-800">{t('common.lowStock', { count: totalStock(product) })}</p>}
+          {onlyLeft !== null && status !== 'out_of_stock' && <p className="mt-1 text-xs font-medium text-red-700">{t('common.lowStock', { count: onlyLeft })}</p>}
         </div>
       </div>
 

@@ -27,8 +27,8 @@ render();
 
 if (API_MODE) {
   void syncCategoriesFromApi(() => fetchCategories());
-  // No catalogue preload here: the homepage renders from the lightweight
-  // item-groups endpoint, and every catalogue consumer (Shop, search,
+  // No catalogue preload here: the homepage renders from lightweight
+  // endpoints, and every catalogue consumer (Shop, search,
   // related products) fetches on demand through the 15 s cached fetchCatalog
   // below, so preloading 200 products on every home visit only burns
   // bandwidth for visitors who never open the shop. Product detail is still

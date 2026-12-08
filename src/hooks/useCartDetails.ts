@@ -6,8 +6,10 @@ import { usePreferences } from '@/store/preferences';
 import type { ShippingMethodId } from '@/types';
 import { pricedLines, resolveCartLines } from '@/utils/cart';
 import { calculateTotals } from '@/utils/pricing';
-import { getShippingQuote } from '@/utils/shipping';
+import { getCartShippingQuote } from '@/utils/shipping';
+import { applyOffersToLines } from '@/utils/offers';
 import { useAsync } from './useAsync';
+import { useMyOffers } from './useMyOffers';
 
 /**
  * Cart lines joined with live product data, plus totals in the active currency.
@@ -22,10 +24,12 @@ export function useCartDetails(options: { country?: string | null; shippingMetho
   const key = ids.length ? `catalog:cart:${ids.join(',')}` : null;
   const { data: products, isLoading, isError, reload } = useAsync(key, () => productService.getByIds(ids), { keepPrevious: true });
 
-  const resolved = useMemo(() => resolveCartLines(lines, products, isLoading), [lines, products, isLoading]);
+  // Accepted buyer offers give a private price (same rule checkout applies), shown as an 'Offer applied' tag.
+  const { offers } = useMyOffers();
+  const resolved = useMemo(() => applyOffersToLines(resolveCartLines(lines, products, isLoading), offers), [lines, products, isLoading, offers]);
 
   const country = options.country ?? null;
-  const quote = country ? getShippingQuote(country, options.shippingMethod ?? 'standard', currency, RATE_SNAPSHOT) : null;
+  const quote = country ? getCartShippingQuote(country, options.shippingMethod ?? 'standard', currency, RATE_SNAPSHOT, resolved.map((r) => r.product?.shippingProfileId)) : null;
   const totals = useMemo(
     () =>
       calculateTotals({

@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { CATEGORIES } from '@/data/categories';
+import { buildCategoryTree } from '@/utils/categories';
 import { useLocalized } from '@/hooks/useLocale';
-import type { AvailabilityFilter, CategorySlug, CurrencyCode, ProductListResult } from '@/types';
+import type { AttributeFacet, AvailabilityFilter, CategorySlug, CurrencyCode, ProductListResult } from '@/types';
 import { cn } from '@/utils/cn';
 import type { ShopState } from '@/utils/shopParams';
 import { FieldError } from '../ui/Form';
@@ -45,8 +46,17 @@ export function CategoryOptions({ state, facets, onToggleCategory }: { state: Sh
   const loc = useLocalized();
   return (
     <>
-      {CATEGORIES.map((c) => (
-        <Check key={c.slug} label={loc(c.name)} count={facets?.categories[c.slug]} checked={state.categories.includes(c.slug)} onChange={() => onToggleCategory(c.slug)} />
+      {buildCategoryTree(CATEGORIES).map(({ category: c, children }) => (
+        <div key={c.slug}>
+          <Check label={loc(c.name)} count={facets?.categories[c.slug]} checked={state.categories.includes(c.slug)} onChange={() => onToggleCategory(c.slug)} />
+          {children.length > 0 && (
+            <div className="ml-5 border-l border-sand-200 pl-2">
+              {children.map((child) => (
+                <Check key={child.slug} label={loc(child.name)} count={facets?.categories[child.slug]} checked={state.categories.includes(child.slug)} onChange={() => onToggleCategory(child.slug)} />
+              ))}
+            </div>
+          )}
+        </div>
       ))}
     </>
   );
@@ -58,6 +68,18 @@ export function AvailabilityOptions({ state, facets, onToggleAvailability }: { s
     <>
       <Check label={t('shop.inStock')} count={facets?.availability.in_stock} checked={state.availability.includes('in_stock')} onChange={() => onToggleAvailability('in_stock')} />
       <Check label={t('shop.outOfStock')} count={facets?.availability.out_of_stock} checked={state.availability.includes('out_of_stock')} onChange={() => onToggleAvailability('out_of_stock')} />
+    </>
+  );
+}
+
+/** Checkbox list for one attribute (Shape, Room ...): values in use with their product counts. */
+export function AttributeOptions({ facet, state, onToggleAttribute }: { facet: AttributeFacet; state: ShopState; onToggleAttribute: (attributeId: string, valueId: string) => void }) {
+  const selected = state.attrs?.[facet.id] ?? [];
+  return (
+    <>
+      {facet.values.map((v) => (
+        <Check key={v.id} label={v.label} count={v.count} checked={selected.includes(v.id)} onChange={() => onToggleAttribute(facet.id, v.id)} />
+      ))}
     </>
   );
 }
@@ -194,11 +216,12 @@ interface FilterPanelProps {
   onToggleCategory: (slug: CategorySlug) => void;
   onPrice: (min?: number, max?: number) => void;
   onToggleAvailability: (a: AvailabilityFilter) => void;
+  onToggleAttribute?: (attributeId: string, valueId: string) => void;
   hideCategory?: boolean;
 }
 
 /** Stacked version of the filters, used in the mobile drawer. */
-export function FilterPanel({ state, facets, currency, onToggleCategory, onPrice, onToggleAvailability, hideCategory }: FilterPanelProps) {
+export function FilterPanel({ state, facets, currency, onToggleCategory, onPrice, onToggleAvailability, onToggleAttribute, hideCategory }: FilterPanelProps) {
   const { t } = useTranslation();
   return (
     <div>
@@ -213,6 +236,11 @@ export function FilterPanel({ state, facets, currency, onToggleCategory, onPrice
       <Group title={t('shop.availability')}>
         <AvailabilityOptions state={state} facets={facets} onToggleAvailability={onToggleAvailability} />
       </Group>
+      {onToggleAttribute && (facets?.attributes ?? []).map((facet) => (
+        <Group key={facet.id} title={facet.name} defaultOpen={(state.attrs?.[facet.id]?.length ?? 0) > 0}>
+          <AttributeOptions facet={facet} state={state} onToggleAttribute={onToggleAttribute} />
+        </Group>
+      ))}
     </div>
   );
 }

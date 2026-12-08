@@ -5,6 +5,8 @@ export interface CheckoutLineInput {
   productId: string;
   variantId: string;
   quantity: number;
+  /** Personalisation answers (fieldId -> text / option). Validated again by the server. */
+  personalisation?: Record<string, string>;
 }
 
 export interface CheckoutTotalsRequest {

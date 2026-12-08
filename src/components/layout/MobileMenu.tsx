@@ -8,6 +8,7 @@ import { productService } from '@/services/productService';
 import { useAuth } from '@/store/session';
 import { useSiteSettings } from '@/store/siteSettings';
 import { useWishlist } from '@/store/wishlist';
+import { buildCategoryTree } from '@/utils/categories';
 import { cn } from '@/utils/cn';
 import { Drawer } from '../ui/Dialog';
 import { SettingsButton } from './Preferences';
@@ -57,7 +58,7 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
               {t('nav.newIn')} <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden />
             </Link>
           </li>
-          {(categories ?? []).map((c) => (
+          {buildCategoryTree(categories ?? []).map(({ category: c, children }) => (
             <li key={c.slug}>
               <Link to={`/category/${c.slug}`} className={item} onClick={onClose}>
                 <span className="flex items-center gap-3">
@@ -66,6 +67,17 @@ export function MobileMenu({ open, onClose }: { open: boolean; onClose: () => vo
                 </span>
                 <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden />
               </Link>
+              {children.length > 0 && (
+                <ul className="mb-2 ml-12 space-y-0.5">
+                  {children.map((child) => (
+                    <li key={child.slug}>
+                      <Link to={`/category/${child.slug}`} className="block rounded-lg px-2 py-2 text-[13px] text-ink-soft hover:bg-sand-100" onClick={onClose}>
+                        {loc(child.name)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
           <li>

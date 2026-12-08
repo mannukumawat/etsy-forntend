@@ -2,13 +2,15 @@ import { useTranslation } from 'react-i18next';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Feedback';
+import { useCartDetails } from '@/hooks/useCartDetails';
 import { useCountries } from '@/hooks/useCountries';
 import { useLanguage, useMoney } from '@/hooks/useLocale';
 import { useCheckout } from '@/store/session';
 import { useSiteSettings } from '@/store/siteSettings';
 import { cn } from '@/utils/cn';
 import { deliveryWindow, formatShortDate } from '@/utils/dates';
-import { getShippingQuotes } from '@/utils/shipping';
+import { longestProcessing } from '@/utils/processing';
+import { getCartShippingQuotes } from '@/utils/shipping';
 
 export function ShippingStep({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const { t } = useTranslation();
@@ -20,7 +22,11 @@ export function ShippingStep({ onBack, onDone }: { onBack: () => void; onDone: (
   const setMethod = useCheckout((s) => s.setShippingMethod);
   const unsupportedMessage = useSiteSettings((s) => s.shipping?.unsupportedMessage);
 
-  const quotes = details ? getShippingQuotes(details.country, money.currency, money.snapshot) : null;
+  // An order ships when its slowest product is ready, so the estimate uses the longest processing time in the cart.
+  const { lines: cartLines } = useCartDetails();
+  // Lines are grouped by delivery profile; the shopper pays the sum of the groups' quotes (same rule as the server).
+  const quotes = details ? getCartShippingQuotes(details.country, money.currency, money.snapshot, cartLines.map((l) => l.product?.shippingProfileId)) : null;
+  const processing = longestProcessing(cartLines.map((l) => l.product));
 
   if (!details || !quotes) {
     // Use admin-configured message when available; fall back to translation key.
@@ -44,7 +50,7 @@ export function ShippingStep({ onBack, onDone }: { onBack: () => void; onDone: (
         <legend className="mb-4 font-serif text-2xl font-semibold">{t('checkout.shippingTitle')}</legend>
         <div className="space-y-3">
           {quotes.map((q) => {
-            const eta = deliveryWindow(q.minDays, q.maxDays);
+            const eta = deliveryWindow(q.minDays, q.maxDays, new Date(), processing);
             const checked = method === q.id;
             return (
               <label

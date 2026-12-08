@@ -20,6 +20,7 @@ import { usePreferences } from '@/store/preferences';
 import { useAuth } from '@/store/session';
 import { formatMoney } from '@/utils/money';
 import { cn } from '@/utils/cn';
+import { cartLineKey } from '@/utils/personalisation';
 
 export default function CartPage() {
   const { t } = useTranslation();
@@ -80,7 +81,7 @@ export default function CartPage() {
             </h2>
             <ul className="divide-y divide-sand-200">
               {lines.map((item, i) => (
-                <CartLineItem key={`${item.line.productId}-${item.line.variantId}`} item={item} index={i} />
+                <CartLineItem key={cartLineKey(item.line)} item={item} index={i} />
               ))}
             </ul>
           </section>

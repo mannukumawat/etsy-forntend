@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, Bell, ChevronRight, CreditCard, Heart, HelpCircle, LogOut, MapPin, MessageCircle, Package, RotateCcw, Wallet } from 'lucide-react';
+import { ArrowRight, Bell, ChevronRight, CreditCard, HandCoins, Heart, HelpCircle, LogOut, MapPin, MessageCircle, Package, RotateCcw, Wallet } from 'lucide-react';
 import { OrderStatusBadge } from '@/components/order/OrderParts';
 import { ErrorState, Skeleton } from '@/components/ui/Feedback';
 import { useAsync } from '@/hooks/useAsync';
@@ -98,6 +98,11 @@ export default function AccountPage() {
               <span className="flex-1">{t('nav.notifications', { defaultValue: 'Notifications' })}</span>
               <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden />
             </Link>
+            <Link to="/account/offers" className="flex min-h-14 items-center gap-3 border-b border-sand-200 px-4 py-3 text-sm font-medium text-ink">
+              <HandCoins className="h-5 w-5 text-brand-700" aria-hidden />
+              <span className="flex-1">{t('offers.myOffers', { defaultValue: 'My offers' })}</span>
+              <ChevronRight className="h-4 w-4 text-ink-muted" aria-hidden />
+            </Link>
             <Link to="/wishlist" className="flex min-h-14 items-center gap-3 border-b border-sand-200 px-4 py-3 text-sm font-medium text-ink">
               <Heart className="h-5 w-5 text-brand-700" aria-hidden />
               <span className="flex-1">{t('common.wishlist')}</span>
@@ -128,6 +133,7 @@ export default function AccountPage() {
           { to: '/account/orders', label: t('nav.orders'), icon: Package },
           { to: '/account/returns', label: t('account.returnsAndExchanges', { defaultValue: 'Returns & exchanges' }), icon: RotateCcw },
           { to: '/account/addresses', label: t('nav.addresses'), icon: MapPin },
+          { to: '/account/offers', label: t('offers.myOffers', { defaultValue: 'My offers' }), icon: HandCoins },
         ].map(({ to, label, icon: Icon }) => (
           <Link
             key={to}

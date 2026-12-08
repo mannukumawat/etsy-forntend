@@ -6,6 +6,7 @@ import { fetchCollections } from '@/api';
 
 import { Skeleton } from '@/components/ui/Feedback';
 import { CATEGORIES } from '@/data/categories';
+import { categoryScope, topLevelCategories } from '@/utils/categories';
 import { useAsync } from '@/hooks/useAsync';
 import { useLocalized } from '@/hooks/useLocale';
 import { productService } from '@/services/productService';
@@ -39,7 +40,8 @@ export function CategoriesMenu({ className }: { className?: string }) {
   const collections = useAsync(loaded ? 'menu:collections' : null, () => fetchCollections());
   const products = useAsync(loaded ? `catalog:menu:${currency}` : null, () => productService.list({ currency, sort: 'featured', pageSize: 200 }));
   const { data: apiCategories } = useAsync(loaded ? 'catalog:categories' : null, () => productService.listCategories());
-  const categories = apiCategories ?? CATEGORIES;
+  const allCategories = apiCategories ?? CATEGORIES;
+  const categories = topLevelCategories(allCategories);
 
   useEffect(() => {
     if (!open) return;
@@ -66,11 +68,11 @@ export function CategoriesMenu({ className }: { className?: string }) {
     const category = categories.find((c) => c.slug === active);
     if (!category) return { heading: '', headingHref: null as string | null, tiles: [] as Tile[], loading: false };
     const tiles: Tile[] = (products.data?.items ?? [])
-      .filter((p) => p.categoryId === active)
+      .filter((p) => categoryScope(allCategories, active).includes(p.categoryId))
       .slice(0, TILES)
       .map((p) => ({ key: p.id, label: loc(p.name), href: `/product/${p.slug}`, image: p.images[0]?.src ?? null }));
     return { heading: t('hub.allIn', { name: loc(category.name) }), headingHref: `/category/${active}`, tiles, loading: !products.data && !products.isError };
-  }, [active, collections.data, collections.isError, products.data, products.isError, loc, t]);
+  }, [active, categories, allCategories, collections.data, collections.isError, products.data, products.isError, loc, t]);
 
   const close = () => setOpen(false);
   const go = (href: string) => {

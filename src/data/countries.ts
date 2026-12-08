@@ -158,20 +158,40 @@ export function getCountry(code: string | undefined | null): CountryConfig | und
 
 export let SHIPPING_ZONES: PublicShippingZone[] = [];
 
-/** Country → zone lookup, rebuilt when settings sync. */
+/** Country → zone lookup for the DEFAULT delivery profile, rebuilt when settings sync. */
 let countryZoneMap: Record<string, PublicShippingZone> = {};
 
-export function getCountryZone(countryCode: string | undefined | null): PublicShippingZone | undefined {
-  return countryCode ? countryZoneMap[countryCode] : undefined;
+/** profileId → (country → zone), for products that use their own delivery profile. */
+let profileZoneMaps: Record<string, Record<string, PublicShippingZone>> = {};
+let defaultProfileId: string | null = null;
+
+/** The zone that ships to `countryCode` under `profileId` (null/undefined/unknown profile = the default profile). */
+export function getCountryZone(countryCode: string | undefined | null, profileId?: string | null): PublicShippingZone | undefined {
+  if (!countryCode) return undefined;
+  // '*' is the admin's "Everyone else" zone: it covers every country not listed in another zone.
+  if (profileId && profileId !== defaultProfileId && profileZoneMaps[profileId]) return profileZoneMaps[profileId][countryCode] ?? profileZoneMaps[profileId]['*'];
+  return countryZoneMap[countryCode] ?? countryZoneMap['*'];
 }
 
-export function isShippingSupported(countryCode: string | undefined | null): boolean {
-  return !!getCountryZone(countryCode);
+/** null for "the default profile" (no profile or the default's own id), else the profile id: one key per real profile. */
+export function normalizeProfileId(profileId: string | null | undefined): string | null {
+  return !profileId || profileId === defaultProfileId ? null : profileId;
+}
+
+export function isShippingSupported(countryCode: string | undefined | null, profileId?: string | null): boolean {
+  return !!getCountryZone(countryCode, profileId);
 }
 
 /** Called by initSiteSettings after /api/settings resolves. */
-export function syncShippingFromSettings(shipping: { zones: PublicShippingZone[] }) {
+export function syncShippingFromSettings(shipping: { zones: PublicShippingZone[]; profiles?: Array<{ id: string; isDefault: boolean; zones: PublicShippingZone[] }> }) {
   SHIPPING_ZONES = shipping.zones;
+  defaultProfileId = shipping.profiles?.find((p) => p.isDefault)?.id ?? null;
+  profileZoneMaps = {};
+  for (const profile of shipping.profiles ?? []) {
+    const map: Record<string, PublicShippingZone> = {};
+    for (const zone of profile.zones) for (const cc of zone.countries) map[cc] = zone;
+    profileZoneMaps[profile.id] = map;
+  }
   countryZoneMap = {};
   for (const zone of shipping.zones) {
     for (const cc of zone.countries) {
@@ -179,9 +199,9 @@ export function syncShippingFromSettings(shipping: { zones: PublicShippingZone[]
     }
   }
   for (const c of COUNTRIES) {
-    c.zone = countryZoneMap[c.code]?.id ?? null;
+    c.zone = (countryZoneMap[c.code] ?? countryZoneMap['*'])?.id ?? null;
   }
   for (const [code, c] of Object.entries(COUNTRY_BY_CODE)) {
-    c.zone = countryZoneMap[code]?.id ?? null;
+    c.zone = (countryZoneMap[code] ?? countryZoneMap['*'])?.id ?? null;
   }
 }

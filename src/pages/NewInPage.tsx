@@ -3,6 +3,7 @@ import { HubHero, HubSection } from '@/components/hub/Hub';
 import { ProductGridSkeleton } from '@/components/product/ProductCard';
 import { ErrorState } from '@/components/ui/Feedback';
 import { CATEGORIES } from '@/data/categories';
+import { topLevelCategories } from '@/utils/categories';
 import { useAsync } from '@/hooks/useAsync';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useLocalized } from '@/hooks/useLocale';
@@ -21,7 +22,7 @@ export default function NewInPage() {
     <div className="pb-16">
       <HubHero
         title={t('hub.newInTitle')}
-        circles={CATEGORIES.slice(0, 12).map((c) => ({ label: loc(c.name), href: `/category/${c.slug}`, image: c.image.src }))}
+        circles={topLevelCategories(CATEGORIES).slice(0, 12).map((c) => ({ label: loc(c.name), href: `/category/${c.slug}`, image: c.image.src }))}
       />
       {list.isError ? (
         <div className="container-site mt-12">

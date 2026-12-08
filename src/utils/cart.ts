@@ -1,5 +1,12 @@
 import type { CartLine, Minor, Product, ProductVariant } from '@/types';
+import { compactPersonalisation } from './personalisation';
 import { effectivePrice, maxLineQuantity } from './variants';
+
+/** A cart line as sent to the checkout API (answers included only when there are any). */
+export function toCheckoutLine(l: CartLine): { productId: string; variantId: string; quantity: number; personalisation?: Record<string, string> } {
+  const personalisation = compactPersonalisation(l.personalisation);
+  return { productId: l.productId, variantId: l.variantId, quantity: l.quantity, ...(personalisation ? { personalisation } : {}) };
+}
 
 export type LineIssue = 'unavailable' | 'out_of_stock' | 'insufficient';
 
@@ -12,6 +19,8 @@ export interface ResolvedLine {
   /** Highest quantity the customer may hold for this line. */
   maxQuantity: number;
   unitBase?: Minor;
+  /** Set when an accepted buyer offer sets this line's price (see utils/offers.ts). */
+  offer?: { id: string; amount: Minor; quantity: number };
 }
 
 /** Joins persisted cart lines with live catalogue data and flags stock problems. */

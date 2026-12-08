@@ -16,6 +16,7 @@ import type { CheckoutTotalsResponse } from '@/api/checkout';
 import { useCart } from '@/store/cart';
 import { usePreferences } from '@/store/preferences';
 import { useCheckout, type CheckoutStep } from '@/store/session';
+import { toCheckoutLine } from '@/utils/cart';
 import { cn } from '@/utils/cn';
 import { DetailsStep } from './steps/DetailsStep';
 import { PaymentStep } from './steps/PaymentStep';
@@ -207,7 +208,7 @@ export default function CheckoutPage() {
       if (!rzpOrder || rzpOrder.amount !== remainderMinor || rzpOrder.currency !== money.currency || rzpOrder.walletPartialMinor !== walletPartialMinor) {
         const created = await createRazorpayOrder({
           ...checkoutParams,
-          lines: lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })),
+          lines: lines.map(toCheckoutLine),
           idempotencyKey: checkout.idempotencyKey,
           receipt: checkout.idempotencyKey.slice(0, 40),
           ...(walletPartialMinor > 0 ? { walletPartialMinor } : {}),

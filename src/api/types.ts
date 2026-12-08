@@ -110,5 +110,6 @@ export interface PublicSettingsResponse {
   currencies: Array<{ code: CurrencyCode; name: string; rate: number; fractionDigits: number; roundingIncrement: number }>;
   languages: Array<{ code: string; name: string }>;
   regions: Array<{ code: string; name: string; languageCode: string; currency: string }>;
-  shipping: { zones: PublicShippingZone[]; unsupportedMessage: Localized };
+  /** `zones` = the default delivery profile's zones; `profiles` lists every profile's own zones (a product uses its `shippingProfileId`). */
+  shipping: { zones: PublicShippingZone[]; profiles?: Array<{ id: string; isDefault: boolean; zones: PublicShippingZone[] }>; unsupportedMessage: Localized };
 }

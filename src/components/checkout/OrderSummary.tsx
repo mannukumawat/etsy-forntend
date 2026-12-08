@@ -9,6 +9,7 @@ import type { CheckoutTotalsResponse } from '@/api/checkout';
 import { useCart } from '@/store/cart';
 import { useUi } from '@/store/ui';
 import { cn } from '@/utils/cn';
+import { cartLineKey, describeLinePersonalisation } from '@/utils/personalisation';
 import { variantLabel } from '@/utils/variants';
 import { CouponForm } from '../cart/CouponForm';
 import { TotalsTable } from '../cart/TotalsTable';
@@ -28,12 +29,12 @@ function SummaryBody({ details, showCoupon, serverTotals }: { details: CartDetai
       <ul className="divide-y divide-sand-200">
         {details.lines.map((item, index) =>
           item.status === 'loading' || !item.product ? (
-            <li key={item.line.variantId} className="flex gap-3 py-3" aria-hidden>
+            <li key={cartLineKey(item.line)} className="flex gap-3 py-3" aria-hidden>
               <Skeleton className="h-16 w-16 rounded-lg" />
               <Skeleton className="h-4 flex-1" />
             </li>
           ) : (
-            <li key={item.line.variantId} className="flex items-start gap-3 py-3 first:pt-0">
+            <li key={cartLineKey(item.line)} className="flex items-start gap-3 py-3 first:pt-0">
               <div className="relative shrink-0">
                 {(item.variant?.images[0] ?? item.product.images[0]) ? (
                   <img src={(item.variant?.images[0] ?? item.product.images[0])!.src} alt="" width={56} height={56} loading="lazy" decoding="async" className="h-14 w-14 rounded-lg border border-sand-200 object-cover" />
@@ -51,6 +52,9 @@ function SummaryBody({ details, showCoupon, serverTotals }: { details: CartDetai
                 {item.variant && variantLabel(item.product, item.variant) && (
                   <p className="mt-1 inline-block rounded bg-sand-100 px-1.5 py-0.5 text-xs font-medium text-ink-soft">{loc(variantLabel(item.product, item.variant))}</p>
                 )}
+                {describeLinePersonalisation(item.product, item.line.personalisation).map((a) => (
+                  <p key={a.id} className="mt-1 whitespace-pre-wrap break-words text-xs text-ink-soft"><span className="font-medium">{a.title}:</span> {a.value}</p>
+                ))}
                 {item.issue && <p className="mt-1 text-xs text-red-700">{t(item.issue === 'insufficient' ? 'cart.issues.insufficient' : `cart.issues.${item.issue}`, { count: item.maxQuantity })}</p>}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -59,7 +63,7 @@ function SummaryBody({ details, showCoupon, serverTotals }: { details: CartDetai
                   type="button"
                   onClick={() => {
                     const name = loc(item.product!.name);
-                    removeItem(item.line.productId, item.line.variantId);
+                    removeItem(item.line.productId, item.line.variantId, item.line.personalisation);
                     toast(t('cart.removed', { name }), 'info', { label: t('cart.undo'), onClick: () => restoreLine(item.line, index) });
                   }}
                   className="flex items-center gap-1 rounded text-xs text-ink-muted hover:text-red-700"

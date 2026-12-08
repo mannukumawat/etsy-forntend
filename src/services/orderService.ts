@@ -1,6 +1,7 @@
 import type { Address, CartLine, CurrencyCode, Order, PaymentMethodPreview, ShippingMethodId } from '@/types';
 import { fetchCheckoutTotals, fetchMyOrder, fetchMyOrders, fetchOrderById, placeOrder, trackOrder, type CheckoutTotalsResponse } from '@/api';
 import { ApiError } from './api';
+import { toCheckoutLine } from '@/utils/cart';
 import { getOrderToken, storeOrderToken } from '@/utils/orderAccess';
 
 export class PaymentError extends ApiError {
@@ -104,7 +105,7 @@ export async function openRazorpayModal(input: {
 
 export function previewTotals(input: { lines: CartLine[]; currency: CurrencyCode; country: string; region?: string; shippingMethodId: ShippingMethodId; couponCode?: string }): Promise<CheckoutTotalsResponse> {
   return fetchCheckoutTotals({
-    lines: input.lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })),
+    lines: input.lines.map(toCheckoutLine),
     currency: input.currency,
     country: input.country,
     region: input.region,
@@ -118,7 +119,7 @@ export const orderService = {
     const { email, address, shippingMethodId, paymentMethod, couponCode, idempotencyKey, lines, currency, razorpayResult, walletAmountMinor, walletPartialMinor } = input;
     return placeOrder({
       idempotencyKey,
-      lines: lines.map((l) => ({ productId: l.productId, variantId: l.variantId, quantity: l.quantity })),
+      lines: lines.map(toCheckoutLine),
       currency,
       email,
       address,

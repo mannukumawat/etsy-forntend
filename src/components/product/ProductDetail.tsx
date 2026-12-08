@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CheckCircle2, Gem, Globe2, Hand, Leaf, PackageX, Share2, ShoppingBag, Zap } from 'lucide-react';
+import { CheckCircle2, Gem, Globe2, Hand, HandCoins, Leaf, PackageX, Share2, ShoppingBag, Zap } from 'lucide-react';
 import { DeliveryEstimate } from '@/components/product/DeliveryEstimate';
+import { processingOf } from '@/utils/processing';
+import { MakeOfferModal } from '@/components/product/MakeOfferModal';
 import { ProductGallery } from '@/components/product/ProductGallery';
+import { RestockRequestForm } from '@/components/product/RestockRequestForm';
 import { ProductReviews } from '@/components/product/ProductReviews';
 import { StoreReviews } from '@/components/product/StoreReviews';
 import { ProductCard, ProductGrid, ProductGridSkeleton } from '@/components/product/ProductCard';
+import { PersonalisationFields, usePersonalisationState } from '@/components/product/PersonalisationFields';
 import { VariantSelector } from '@/components/product/VariantSelector';
 import { WishlistButton } from '@/components/product/WishlistButton';
 import { Button } from '@/components/ui/Button';
@@ -15,9 +19,16 @@ import { Breadcrumbs } from '@/components/ui/Navigation';
 import { VariantPrice } from '@/components/ui/Price';
 import { QuantityInput } from '@/components/ui/QuantityInput';
 import { Rating } from '@/components/ui/Rating';
-import { CATEGORY_BY_SLUG } from '@/data/categories';
+import { CATEGORIES, CATEGORY_BY_SLUG } from '@/data/categories';
+import { categoryTrail } from '@/utils/categories';
 import { useAddToCart } from '@/hooks/useAddToCart';
 import { useAsync } from '@/hooks/useAsync';
+import { useMyOffers } from '@/hooks/useMyOffers';
+import { useSaleCountdown } from '@/hooks/useSaleCountdown';
+import { openOfferFor } from '@/utils/offers';
+import { LOW_STOCK_THRESHOLD } from '@/config/store';
+import { compactPersonalisation, validatePersonalisation } from '@/utils/personalisation';
+import { formatCountdown, onlyLeftCount } from '@/utils/sale';
 import { useLocalized } from '@/hooks/useLocale';
 import { productService } from '@/services/productService';
 import { useCart } from '@/store/cart';
@@ -53,13 +64,21 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
   const [selection, setSelection] = useState<Selection>(initialSelection);
   const [missing, setMissing] = useState<string[]>([]);
   const [quantity, setQuantity] = useState(1);
+  const personalisation = usePersonalisationState(product.personalisations);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const { offers: myOffers, user: signedInUser } = useMyOffers();
+  const openOffer = openOfferFor(myOffers, product.id);
   const wantsReview = params.get('review') === '1';
 
   const variant = findVariant(product, selection);
   const images = imagesForSelection(product, selection);
   const candidates = variant ? [variant] : matchingVariants(product, selection);
-  const inCart = variant ? (lines.find((l) => l.variantId === variant.id)?.quantity ?? 0) : 0;
+  // Stock is one pool for the whole product, so what is already in the cart counts across ALL its variants.
+  const productVariantIds = new Set(product.variants.map((v) => v.id));
+  const inCart = variant ? lines.filter((l) => productVariantIds.has(l.variantId)).reduce((sum, l) => sum + l.quantity, 0) : 0;
   const addable = maxAddable(variant, inCart);
+  const saleMsLeft = useSaleCountdown(product.saleEndsAt, onReviewsChanged);
+  const onlyLeft = onlyLeftCount(product, totalStock(product), LOW_STOCK_THRESHOLD);
   const allSoldOut = totalStock(product) === 0;
   const variantStatus = variant ? stockStatus(variant.stock) : null;
   const category = CATEGORY_BY_SLUG[product.categoryId];
@@ -92,16 +111,40 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
     return variant ?? null;
   };
 
+  /** Checks the personalisation answers; on a problem opens the section, shows the errors and focuses the first one. */
+  const validatePersonalisationAnswers = () => {
+    const errors = validatePersonalisation(product.personalisations, personalisation.values);
+    personalisation.setErrors(errors);
+    const firstBad = (product.personalisations ?? []).find((f) => errors[f.id]);
+    if (!firstBad) return true;
+    personalisation.setOpen(true);
+    setTimeout(() => document.getElementById(`pdp-pers-${firstBad.id}`)?.focus(), 0);
+    return false;
+  };
+
   const onAdd = () => {
     const v = validate();
     if (!v || v.stock <= 0) return;
-    addToCart(product, v, quantity);
+    if (!validatePersonalisationAnswers()) return;
+    addToCart(product, v, quantity, { personalisation: compactPersonalisation(personalisation.values) });
+  };
+
+  /** 'Make an offer': needs a chosen variant and a signed-in buyer (guests are sent to sign in and come back here). */
+  const onMakeOffer = () => {
+    const v = validate();
+    if (!v || v.stock <= 0) return;
+    if (!signedInUser) {
+      navigate(`/login?redirect=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`);
+      return;
+    }
+    setOfferOpen(true);
   };
 
   const onBuyNow = () => {
     const v = validate();
     if (!v || v.stock <= 0) return;
-    const added = addable > 0 ? addToCart(product, v, quantity, { openDrawer: false, silent: true }) : 0;
+    if (!validatePersonalisationAnswers()) return;
+    const added = addable > 0 ? addToCart(product, v, quantity, { openDrawer: false, silent: true, personalisation: compactPersonalisation(personalisation.values) }) : 0;
     if (added > 0 || inCart > 0) navigate('/checkout');
   };
 
@@ -126,14 +169,14 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
       <div className="hidden md:block">
         <Breadcrumbs items={[
           { label: t('common.home'), to: '/' },
-          { label: loc(category.name), to: `/category/${category.slug}` },
+          ...categoryTrail(CATEGORIES, product.categoryId).map((c) => ({ label: loc(c.name), to: `/category/${c.slug}` })),
           { label: breadcrumbName },
         ]} />
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-0 md:mt-4 md:gap-7 lg:grid-cols-[minmax(0,1.04fr)_minmax(380px,.96fr)] lg:gap-x-8 xl:gap-x-10">
         <div className="-mx-4 min-w-0 md:mx-0 lg:col-start-1 lg:row-start-1">
-          <ProductGallery images={images} />
+          <ProductGallery images={images} videos={product.videos} />
         </div>
 
         <div className="-mx-4 mt-3 min-w-0 border-t-8 border-sand-100 bg-white px-4 pt-4 md:mx-0 md:mt-0 md:border-0 md:bg-transparent md:p-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
@@ -153,13 +196,30 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
             </button>
           )}
           <div className="mt-4 border-y border-sand-200 py-3.5">
-            <VariantPrice variants={candidates} size="lg" />
+            <VariantPrice variants={candidates} size="lg" showPercent />
+            {saleMsLeft > 0 && (
+              <p className="mt-1.5 text-sm font-medium text-red-700" role="timer" aria-live="off">
+                {t('product.saleEndsIn', { time: formatCountdown(saleMsLeft) })}
+              </p>
+            )}
             {currency !== 'USD' && <p className="mt-1 text-xs text-ink-muted">{t('product.priceNote', { currency })}</p>}
           </div>
           <p className="mt-3.5 text-[15px] leading-relaxed text-ink-soft">{loc(product.shortDescription)}</p>
 
           <div className="mt-5 space-y-5">
             {product.options.length > 0 && <VariantSelector product={product} selection={selection} onChange={choose} missing={missing} idPrefix="pdp" />}
+
+            {(product.personalisations?.length ?? 0) > 0 && (
+              <PersonalisationFields
+                fields={product.personalisations!}
+                values={personalisation.values}
+                errors={personalisation.errors}
+                onChange={personalisation.change}
+                open={personalisation.open}
+                onToggle={() => personalisation.setOpen((o) => !o)}
+                idPrefix="pdp-pers"
+              />
+            )}
 
             <div aria-live="polite" className="text-sm">
               {allSoldOut ? (
@@ -168,8 +228,8 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
                 </p>
               ) : variantStatus === 'out_of_stock' ? (
                 <p className="font-medium text-red-700">{t('product.variantSoldOut')}</p>
-              ) : variantStatus === 'low_stock' ? (
-                <p className="font-medium text-amber-800">{t('product.onlyLeft', { count: variant!.stock })}</p>
+              ) : onlyLeft !== null && variantStatus !== null ? (
+                <p className="font-medium text-red-700">{t('product.onlyLeft', { count: onlyLeft })}</p>
               ) : variantStatus === 'in_stock' ? (
                 <p className="flex items-center gap-1.5 font-medium text-emerald-800">
                   <CheckCircle2 className="h-4 w-4" aria-hidden /> {t('product.inStock')}
@@ -177,6 +237,8 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
               ) : null}
               {inCart > 0 && <p className="mt-1 text-ink-muted">{t('product.inCart', { count: inCart })}</p>}
             </div>
+
+            {allSoldOut && product.allowRestockRequests && <RestockRequestForm slug={product.slug} />}
 
             {!allSoldOut && (
               <div className="flex flex-wrap items-end gap-3">
@@ -193,6 +255,23 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
                 {t('product.buyNow')}
               </Button>
             </div>
+
+            {product.allowOffers && variant && (
+              <MakeOfferModal key={variant.id} product={product} variant={variant} open={offerOpen && !openOffer} onClose={() => setOfferOpen(false)} />
+            )}
+            {product.allowOffers && !allSoldOut && (
+              <div className="space-y-1.5">
+                <Button size="lg" variant="ghost" onClick={onMakeOffer} fullWidth icon={<HandCoins className="h-5 w-5" aria-hidden />}>
+                  {t('offers.makeOffer', { defaultValue: 'Make an offer' })}
+                </Button>
+                {openOffer && (
+                  <p className="text-center text-sm text-ink-muted">
+                    {t('offers.openOffer', { defaultValue: 'You have an open offer on this item.' })}{' '}
+                    <Link to="/account/offers" className="link">{t('offers.viewOffers', { defaultValue: 'View my offers' })}</Link>
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Return / exchange policy badges */}
             <div className="flex flex-wrap gap-2 text-sm">
@@ -253,8 +332,14 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
                 </>
               )}
               <p className="mt-4 whitespace-pre-line">{loc(product.description)}</p>
-              {(product.dimensions.length > 0 || variant) && (
+              {(product.dimensions.length > 0 || variant || (product.attributes?.length ?? 0) > 0) && (
                 <dl className="mt-4 divide-y divide-sand-200 text-sm">
+                  {(product.attributes ?? []).map((a) => (
+                    <div key={a.id} className="flex justify-between gap-4 py-2">
+                      <dt className="text-ink-muted">{a.name}</dt>
+                      <dd className="text-right text-ink">{a.values.map((v) => v.label).join(', ')}</dd>
+                    </div>
+                  ))}
                   {product.dimensions.map((d) => (
                     <div key={d.key + d.value} className="flex justify-between gap-4 py-2">
                       <dt className="text-ink-muted">
@@ -281,7 +366,7 @@ export function ProductDetail({ product, onReviewsChanged }: { product: Product;
               </ProductDetailAccordion>
             )}
             <ProductDetailAccordion title={t('product.deliveryReturns')} defaultOpen>
-              <DeliveryEstimate />
+              <DeliveryEstimate processing={processingOf(product)} profileId={product.shippingProfileId} />
               <div className="mt-3 space-y-1 text-sm">
                 {product.returnsAllowed ? (
                   <p className="text-emerald-700">✓ {t('product.returnsAllowedText', { days: product.returnDays })}</p>

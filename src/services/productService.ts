@@ -1,18 +1,20 @@
 import { PAGE_SIZE } from '@/config/store';
 import { CATEGORIES, CATEGORY_BY_SLUG } from '@/data/categories';
 import { RATE_SNAPSHOT } from '@/data/currencies';
-import type { AvailabilityFilter, Category, CategorySlug, Product, ProductListResult, ProductQuery } from '@/types';
+import type { AttributeDef, AvailabilityFilter, Category, CategorySlug, Product, ProductListResult, ProductQuery } from '@/types';
 import { convertFromBase } from '@/utils/money';
 import { effectivePrice, totalStock } from '@/utils/variants';
-import { fetchCategories, fetchItemGroups, fetchItemGroupsWithProducts, fetchProductBySlug, fetchProducts, fetchProductsByIds, fetchProductsPage } from '@/api';
-import type { PublicItemGroup } from '@/api/itemGroups';
+import { buyerCountry } from '@/api/products';
+import { fetchAttributes, fetchCategories, fetchProductBySlug, fetchProducts, fetchProductsByIds, fetchProductsPage } from '@/api';
+import { buildAttributeFacets, matchesAttributes } from '@/utils/attributes';
+import { categoryScope } from '@/utils/categories';
 import { contentService } from './contentService';
 
 // Products and categories come from the backend API. Filtering, sorting and pagination run
 // client-side so the shop UI works offline-first once the catalogue is cached.
 
 // --- Catalogue cache -----------------------------------------------------------------------------
-let catalogCache: { at: number; products: Promise<Product[]> } | null = null;
+let catalogCache: { at: number; country: string; products: Promise<Product[]> } | null = null;
 const productDetailCache = new Map<string, { at: number; promise: Promise<Product> }>();
 const CATALOG_TTL = 15_000;
 // Detail entries expire like the catalogue: a product page revisited after
@@ -21,14 +23,28 @@ const DETAIL_TTL = 15_000;
 
 function fetchCatalog(): Promise<Product[]> {
   const now = Date.now();
-  if (!catalogCache || now - catalogCache.at > CATALOG_TTL) {
-    catalogCache = { at: now, products: fetchProducts({ limit: 200 }) };
+  // Regional prices depend on the buyer's country, so a country change must not reuse the cached catalogue.
+  const country = buyerCountry() ?? '';
+  if (!catalogCache || now - catalogCache.at > CATALOG_TTL || catalogCache.country !== country) {
+    catalogCache = { at: now, country, products: fetchProducts({ limit: 200 }) };
   }
   return catalogCache.products;
 }
 
 export function refreshCatalog() {
   catalogCache = null;
+  productDetailCache.clear();
+  attributeDefsCache = null;
+}
+
+// Attribute definitions (names + values) for the shop filter groups; a failure just means no attribute filters.
+let attributeDefsCache: { at: number; defs: Promise<AttributeDef[]> } | null = null;
+function loadAttributeDefs(): Promise<AttributeDef[]> {
+  const now = Date.now();
+  if (!attributeDefsCache || now - attributeDefsCache.at > CATALOG_TTL) {
+    attributeDefsCache = { at: now, defs: fetchAttributes().catch(() => [] as AttributeDef[]) };
+  }
+  return attributeDefsCache.defs;
 }
 
 async function apiProducts(): Promise<Product[]> {
@@ -62,12 +78,17 @@ function matchesSearch(p: Product, q: string): boolean {
   return tokens.every((t) => haystack.includes(t));
 }
 
-type Dimension = 'category' | 'availability' | 'other';
+type Dimension = 'category' | 'availability' | 'attributes' | 'other';
+
+/** Slugs matched by a category filter: each picked category plus its sub-categories (a parent matches its children's products). */
+function categorySelection(picked: CategorySlug[]): Set<CategorySlug> {
+  return new Set(picked.flatMap((slug) => categoryScope(CATEGORIES, slug)));
+}
 
 function applyFilters(products: Product[], query: ProductQuery, skip?: Dimension): Product[] {
   return products.filter((p) => {
     if (query.q && !matchesSearch(p, query.q)) return false;
-    if (skip !== 'category' && query.categories?.length && !query.categories.includes(p.categoryId)) return false;
+    if (skip !== 'category' && query.categories?.length && !categorySelection(query.categories).has(p.categoryId)) return false;
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
       const price = minDisplayPrice(p, query);
       if (query.minPrice !== undefined && price < query.minPrice) return false;
@@ -75,6 +96,7 @@ function applyFilters(products: Product[], query: ProductQuery, skip?: Dimension
     }
     if (query.minRating && p.rating < query.minRating) return false;
     if (query.onSale && !p.variants.some((v) => v.salePrice !== undefined)) return false;
+    if (skip !== 'attributes' && !matchesAttributes(p, query.attributes)) return false;
     if (skip !== 'availability' && query.availability?.length && query.availability.length < 2) {
       const inStock = totalStock(p) > 0;
       if (query.availability[0] === 'in_stock' && !inStock) return false;
@@ -98,7 +120,7 @@ function sortProducts(products: Product[], query: ProductQuery): Product[] {
   }
 }
 
-export function queryProducts(query: ProductQuery, source: Product[]): ProductListResult {
+export function queryProducts(query: ProductQuery, source: Product[], attributeDefs: AttributeDef[] = []): ProductListResult {
   const all = source;
   const filtered = sortProducts(applyFilters(all, query), query);
   const pageSize = query.pageSize ?? PAGE_SIZE;
@@ -108,7 +130,10 @@ export function queryProducts(query: ProductQuery, source: Product[]): ProductLi
   const categoryBase = applyFilters(all, query, 'category');
   const availabilityBase = applyFilters(all, query, 'availability');
   const categories = Object.fromEntries(
-    CATEGORIES.map((c) => [c.slug, categoryBase.filter((p) => p.categoryId === c.slug).length]),
+    CATEGORIES.map((c) => {
+      const scope = new Set(categoryScope(CATEGORIES, c.slug));
+      return [c.slug, categoryBase.filter((p) => scope.has(p.categoryId)).length];
+    }),
   ) as Record<CategorySlug, number>;
   const availability: Record<AvailabilityFilter, number> = {
     in_stock: availabilityBase.filter((p) => totalStock(p) > 0).length,
@@ -121,7 +146,8 @@ export function queryProducts(query: ProductQuery, source: Product[]): ProductLi
     page,
     pageSize,
     pageCount,
-    facets: { categories, availability },
+    // Attribute counts ignore the attribute filter itself, so picking a value keeps its siblings selectable.
+    facets: { categories, availability, attributes: buildAttributeFacets(applyFilters(all, query, 'attributes'), attributeDefs) },
   };
 }
 
@@ -144,14 +170,8 @@ export const productService = {
 
   async list(query: ProductQuery): Promise<ProductListResult> {
     let items = await apiProducts();
-    if (query.itemGroupSlug) {
-      const groups = await fetchItemGroups();
-      const group = groups.find((g) => g.slug === query.itemGroupSlug);
-      if (group) items = items.filter((p) => p.itemGroupId === group.id);
-      else items = [];
-    }
     if (query.navLinkId) items = items.filter((p) => p.navLinkId === query.navLinkId);
-    return queryProducts(query, items);
+    return queryProducts(query, items, await loadAttributeDefs());
   },
 
   /**
@@ -233,7 +253,10 @@ export const productService = {
   async getCategoriesWithCounts(): Promise<Array<Category & { count: number; isOnSale?: boolean }>> {
     const [cats, all] = await Promise.all([fetchCategories(), apiProducts()]);
     const onSaleCount = all.filter((p) => p.variants.some((v) => v.salePrice !== undefined)).length;
-    const catRows = cats.map((c) => ({ ...c, count: all.filter((p) => p.categoryId === c.id).length }));
+    const catRows = cats.map((c) => {
+      const scope = new Set(categoryScope(cats, c.slug));
+      return { ...c, count: all.filter((p) => scope.has(p.categoryId)).length };
+    });
     if (onSaleCount > 0) {
       return [
         { id: '__on_sale__', slug: '__on_sale__', name: { en: 'On sale', de: 'Im Angebot', es: 'En oferta', fr: 'En promotion', it: 'In saldo' }, count: onSaleCount, isOnSale: true } as Category & { count: number; isOnSale: boolean },
@@ -249,14 +272,9 @@ export const productService = {
     if (!catMatch) return [];
     const slug = catMatch[1];
     const cat = CATEGORY_BY_SLUG[slug as CategorySlug];
-    const catId = cat?.id ?? slug;
+    const scope = new Set(categoryScope(CATEGORIES, cat?.id ?? slug));
     const all = await apiProducts();
-    return all.filter((p) => p.categoryId === catId).slice(0, limit);
-  },
-
-  /** Active item groups with their products (from product.itemGroupId). */
-  async getItemGroupsWithProducts(limit = 8): Promise<Array<PublicItemGroup & { products: Product[] }>> {
-    return fetchItemGroupsWithProducts(limit);
+    return all.filter((p) => scope.has(p.categoryId)).slice(0, limit);
   },
 
   /** First product photo per category slug, for categories that have no cover image of their own. */
@@ -265,6 +283,10 @@ export const productService = {
     for (const p of await apiProducts()) {
       const src = p.images[0]?.src;
       if (src && !covers[p.categoryId]) covers[p.categoryId] = src;
+    }
+    // A parent category has no products of its own: borrow the first cover of any of its sub-categories.
+    for (const c of CATEGORIES) {
+      if (c.parentId && covers[c.slug] && !covers[c.parentId]) covers[c.parentId] = covers[c.slug];
     }
     return covers;
   },

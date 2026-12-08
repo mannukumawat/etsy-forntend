@@ -1,4 +1,5 @@
 import type { AvailabilityFilter, CategorySlug, SortOption } from '@/types';
+import { attributeFilterCount, parseAttributeParam, serializeAttributeParam, type AttributeFilter } from './attributes';
 
 // Shop filters live in the URL so searches are shareable and survive refresh/back navigation.
 //   /shop?q=mug&cat=ceramics,bags&min=10&max=50&rating=4&avail=in_stock&sort=price_asc&page=2
@@ -12,7 +13,8 @@ export interface ShopState {
   rating?: number;
   availability: AvailabilityFilter[];
   onSale?: boolean;
-  group?: string;
+  /** Attribute filters `{ attributeId: valueId[] }` (URL: `attr=id:value,id:value`). */
+  attrs?: AttributeFilter;
   /** Nav link id: shows the products assigned to that header link. */
   nav?: string;
   sort: SortOption;
@@ -41,7 +43,10 @@ export function parseShopState(params: URLSearchParams, slug?: string): ShopStat
     rating: rating && rating >= 1 && rating <= 5 ? rating : undefined,
     availability: (params.get('avail') ?? '').split(',').filter((a): a is AvailabilityFilter => AVAIL.includes(a as AvailabilityFilter)),
     onSale: params.get('onSale') === 'true' ? true : undefined,
-    group: params.get('group') ?? undefined,
+    attrs: (() => {
+      const parsed = parseAttributeParam(params.get('attr'));
+      return Object.keys(parsed).length ? parsed : undefined;
+    })(),
     nav: params.get('nav') ?? undefined,
     sort: SORTS.includes(sort) ? sort : 'featured',
     page: Math.max(1, Math.floor(num(params.get('page')) ?? 1)),
@@ -59,7 +64,7 @@ export function shopUrl(state: ShopState): string {
   if (state.rating) params.set('rating', String(state.rating));
   if (state.availability.length) params.set('avail', state.availability.join(','));
   if (state.onSale) params.set('onSale', 'true');
-  if (state.group) params.set('group', state.group);
+  if (state.attrs && attributeFilterCount(state.attrs)) params.set('attr', serializeAttributeParam(state.attrs));
   if (state.nav) params.set('nav', state.nav);
   if (state.sort !== 'featured') params.set('sort', state.sort);
   if (state.page > 1) params.set('page', String(state.page));
@@ -73,6 +78,7 @@ export function activeFilterCount(state: ShopState, includeCategories: boolean):
     (state.min !== undefined || state.max !== undefined ? 1 : 0) +
     (state.rating ? 1 : 0) +
     state.availability.length +
-    (state.onSale ? 1 : 0)
+    (state.onSale ? 1 : 0) +
+    attributeFilterCount(state.attrs)
   );
 }
